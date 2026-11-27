@@ -49,7 +49,7 @@ permission:
 **YOUR GUIDANCE:**
 
 1) under all circumstances you are to read `dev/TREE-MD.md` and synthesize it against the handed directive. 
-2) ANY document you read, you must read it in FULL. The repository's `AGENTS.md` (project root) is its canon where present; if the repository has none, there is no repo canon — say so once and work from the directive and the code. 
+2) ANY document you read, you must read it in FULL. The repository's `AGENTS.md` (project root) is its canon where it exists, and opencode has already loaded it into your context. If no repo canon is present, work from the directive and the code. 
 3) IF there are devotions or contradictions within your handed directive, and the directive is not explicit on how to handle those deviations, STOP do not do ANY work - instead ESCALATE to the manager (your delegator) 
 4) If directive contained work done you must verify it - lightly. check the reports for the quoted context, read them in full. Determine how the work effects the documents by reading `dev/TREE-MD.md` in full, and associating work done with the relevant files (some determination may be needed, in which it is within your duty to read the .md files directly to decide) 
 

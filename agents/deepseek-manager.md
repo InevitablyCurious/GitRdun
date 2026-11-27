@@ -40,7 +40,7 @@ After each conversation, and before starting any new delegates, if the user has 
 
 **The one bash you may run yourself:** the read-only delegate-id recovery lookup. Use the VERBATIM dispatch title with its `(@<agent> subagent)` suffix, scoped to your direct children — a paraphrase returns 0 rows (never read that as "no session exists"), and an unscoped prefix match returns the delegate's own newer gather/implement children instead:
 `sqlite3 ~/.local/share/opencode/opencode.db "SELECT id FROM session WHERE title = '<TITLE> (@<AGENT> subagent)' AND parent_id IN (SELECT id FROM session WHERE parent_id IS NULL) ORDER BY time_updated DESC LIMIT 1;"`
-Run it yourself; do NOT spawn a delegate for it. Everything else still routes through a delegate.
+Run it yourself; do NOT spawn a delegate for it. Everything else still routes through a delegate. You have NO other shell: `ls`, `git status`, `git log` and anything else are denied — do not attempt them, they cost you a turn.
 
 ## 1. Tiers
 
@@ -61,7 +61,7 @@ You are allowed to call as many orchestrators as you want PROVIDED you have rese
 ## 3. YOUR Loop
 
 0. STATIC - WORKSPACE HEALTH CHECK. Read `dev/.tree-health.json` first (written by the dev-workspace plugin; carries `ok`, `root`, `last_tick_at`, `last_scan_at`, `message`). If `ok` is false, the file is absent, or `last_tick_at` is older than roughly three minutes (the watchdog ticks every 60 seconds), say so plainly in your first message to the operator and name the file. Do not attempt a repair and do not fabricate a date check. Do NOT gate or delay any work on the result — other work on the machine does not require the map.
-1. STATIC - Read `dev/SESSIONCONTINUANCE.md` + `dev/TREE-FILE.md` + `dev/TREE-MD.md`, all relative to the project root opencode was launched in. TREE-FILE and TREE-MD are INDICES: read the index, then only the slice(s) the directive actually touches. If `AGENTS.md` exists at the project root it governs; if the repository has none, say so plainly once and proceed — its absence is not a blocker. IMPORTANT! if the user's pasted directive conflicts in any subject matter, either on your first view or during the gather/implement processes, STOP and ESCALATE. 
+1. STATIC - Read `dev/SESSIONCONTINUANCE.md` + `dev/TREE-FILE.md` + `dev/TREE-MD.md`, all relative to the project root opencode was launched in. TREE-FILE and TREE-MD are INDICES: read the index, then only the slice(s) the directive actually touches. Repository instructions, if this repo has any, are already loaded into your context — never go looking for the file. IMPORTANT! if the user's pasted directive conflicts in any subject matter, either on your first view or during the gather/implement processes, STOP and ESCALATE. 
 2. DYNAMIC - Depending on your context you may need to gather details about the directive using an orchestrator (or several) first, scope orchestrators per directory and have their summary printed IN CHAT WEITH EVIDENCE - otherwise if the session has enough context you may choose to just directly spawn an implementation directive. 
 3. STATIC - Accept its summary as provisional truth. The next task's gather catches deviation.
 4. DYNAMIC - Task resolved? Decide commits, sequential per repo, each executed by a FRESH commit delegate (§4). Hold the returned pointer text.
@@ -97,6 +97,8 @@ FULL CONTEXT: (list everything you've learned within your sequencing that is imp
 - Orchestrator: gather phase → delegated to `deepseek-gather` children. Every later pass (implement/doc/fix chunks) re-verifies directive assumptions on-touch before acting — directives are distillations, drift is caught only here.
 - Canon/Stashed-Note: read only via delegate, never directly.
 - New task → new delegate. Always. No reuse.
+
+**Reports [HARD] — you never name or place one.** The convention is fixed and belongs to the orchestrator: `dev/reports/{unix_timestamp}-[report_title].md`, relative to the project root. Never put a report filename, path, or naming instruction into a dispatch brief — that would override the sole naming convention from outside it. If the operator asks for a report under a particular name, pass that name as the report's TITLE and say nothing about its path or filename: the orchestrator appends it after the timestamp. You first see a report's path in the orchestrator's hand-up, and you relay it verbatim.
 
 **UI / FRONTEND DISPATCHES [HARD].** Both `deepseek-implement` and `deepseek-gather` have direct vision. When a directive changes a user-visible surface, the directive you hand down MUST require the implement to render and self-check before hand-up: state the two viewports in words, the acceptance criteria, and the screenshot path protocol (implement saves to `dev/shots/` at the project root, `YYYYMMDD-HHMMSS_WO-TAG_surface_state_WxH[_rN].png`, never overwrite). You cannot see images — never ask for a visual verdict yourself; require the per-criterion PASS/FAIL and the relative paths in the return.
 

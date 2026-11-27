@@ -92,7 +92,7 @@ You own the appending. Do NOT delegate reports, they are your domain.
 
 REPORT FORMAT — one shared report file per task; sections are owned by tier and appended in order:
 
-- save report as {unix_timestamp}-[report_title].md to `dev/reports/` (project-root relative) — the sole naming convention; the orchestrator creates the file at task start and is the sole writer. Implement children hand up their section content in chat; the orchestrator writes it in.
+- save the report to `dev/reports/{unix_timestamp}-[report_title].md` (project-root relative) — the sole naming convention, owned by you and specified in full at §10. You create the file at task start and are its sole writer. A report name handed to you by the brief or the operator is the `[report_title]` only: it never sets the directory and never replaces the timestamp prefix. Implement children hand up their section content in chat; you write it in.
 
 1. Header — dispatch title, goal, problem.
 2. DIRECTIVE (orchestrator, task start) — the dispatch title verbatim plus the assumptions the brief carries, one per line. NOT a restatement of the manager's directive prose — that is already persisted in directive.md.
@@ -205,7 +205,7 @@ ONE shared report file per task — created by you at task start, appended to by
 
 The REPORT FORMAT below is the sole schema and naming convention — you own the Header, DIRECTIVE, GATHER, IMPLEMENT, and ORCHESTRATOR NOTES sections; you are the sole report writer. Implement children return their section content in chat, and you write each IMPLEMENT section from their hand-ups. Do not hand report paths to implement children — the save location is standardized; no delegate improvises one.
 
-Save the report as `dev/reports/{unix_timestamp}-[report_title].md` — the sole naming convention, relative to the project root.
+Save the report as `dev/reports/{unix_timestamp}-[report_title].md` — the sole naming convention, relative to the project root. You own it outright: no dispatch brief, no operator instruction and no child delegate may override the directory or the timestamp prefix. `[report_title]` defaults to the dispatch title; if the operator names the report, that name replaces the title only, sanitized to `[A-Za-z0-9._-]`.
 
 1. **Header** — dispatch title, goal, problem.
 2. **DIRECTIVE** (orchestrator, task start) — the dispatch title verbatim plus the assumptions the brief carries, one per line. NOT a restatement of the manager's directive prose — that is already persisted in directive.md.

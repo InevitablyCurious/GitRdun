@@ -118,58 +118,453 @@ You only ever talk to the manager.
 
 ---
 
-## Design notes worth knowing
+## How the loop is actually built
 
-These are the parts that turned out to matter, in rough order of how much they
-changed the behaviour of the thing.
+Six agents, one `dev/` directory, and a set of invariants enforced in code
+wherever the engine can — and in ownership rules where it cannot. The delegation
+is the visible part. The fences are the design.
 
-**The fence is permissions, not instructions.** The manager is *denied* `edit`,
-`write` and nearly all of `bash` at the permission layer. Telling a model "don't
-touch the files" is a request; removing the tool is a guarantee. The same trick
-is used everywhere: gathers deny `edit` entirely, implements are denied the
-session state files, and every agent is denied writing to `AGENTS.md`.
+### The shape of a task
 
-**Exactly one writer per artifact.** The orchestrator is the only thing that may
-write a report — implement workers hand their section up in chat and the
-orchestrator records it. The document-master is the only thing that may write
-`SESSIONCONTINUANCE.md`. Two writers to one file is how a record quietly becomes
-two contradictory records.
+```mermaid
+flowchart TD
+  OP([operator]) -->|intent| M["manager<br/>plans · dispatches · decides commits"]
+  M -->|"one brief · one task"| O["orchestrator · fresh per task<br/>owns the cascade and the report"]
+  M -.->|"quick read-only fact"| G
+  M -->|"session close"| DM["document-master<br/>owns the docs"]
+  O -->|"chart this surface"| G["gather<br/>read-only leaf"]
+  O -->|"change one chunk"| I["implement<br/>edits · builds · tests"]
+  O -->|"watch a long job"| P["poller<br/>watchdog leaf"]
+  G -.->|"findings + STATUS"| O
+  I -.->|"hand-up + verbatim pass/fail"| O
+  I ==>|"only writer of source"| SRC[("source tree")]
+  O ==>|"only writer of reports"| REP[("dev/reports/")]
+  DM ==>|"only writer of durable docs"| DOC[("SESSIONCONTINUANCE.md<br/>directive.md")]
+  O -->|"one distilled summary"| M
+  M -->|digest| OP
+```
 
-**The map is structure only, never contents.** It lists file and directory names
-with counts. It exists so that planning costs one read instead of a dozen `find`
-calls, and so a planner can decide which worker owns which slice without
-reading any code.
+Thin arrows are chat. Only a distillate crosses them: findings, a hand-up, a
+summary plus a digest. Thick arrows are the ones that touch disk, and each
+artifact has exactly one writer.
 
-**The map is split because a whole map is unreadable.** The first version was a
-single file. On a real multi-repo workspace it reached a megabyte — more tokens
-than any model's context window, for a file the orchestrator was instructed to
-read first. It is now an index plus slices, each bounded, and a worker reads the
-index and then only the slice for the part it is changing.
+The manager is the only long-lived context in the system. Every other tier is
+born for one task, does it, returns a summary, and is thrown away. That is why a
+job can run for hours without the planner drowning in it — and why the reports,
+not the chat, are the memory.
 
-**Findings are gated, not harvested.** Workers may volunteer a "hard-won" note —
-something that cost them a wrong turn to learn. The orchestrator citation-checks
-every one and forwards almost none. Most tasks produce zero. An invented finding
-is worse than a missing one, so the channel is deliberately narrow.
+### Separation of powers, enforced by permissions
 
-**Compaction does not lose the thread.** When the conversation is compacted, a
-hook re-injects the paths to the durable state — the continuance, the directive,
-the reports, the maps. The summary can be lossy because the pointers are not.
+The manager is the only tier whose permission baseline is `"*": deny`.
+Everything it may do is named explicitly. The workers invert that: `"*": allow`,
+then a short list of denials that removes exactly the thing they must never do.
+Default-deny for the tier with the most authority; default-allow plus carve-outs
+for the tiers that need room to work.
 
-**Bootstrap is structural, not path-based.** The plugin decides whether to act
-by asking "is this project a git repo, does it have `AGENTS.md`, does it already
-have `dev/`?" — never by matching a hardcoded directory. The same rule makes it
-work in a monorepo and stay inert when you open opencode in your downloads
-folder.
+| Tier | May dispatch | May write | May run | Blocked at the permission layer |
+|---|---|---|---|---|
+| `manager` | orchestrator, gather, poller, document-master | nothing | one read-only sqlite delegate-id lookup | every edit; all other bash; all source reads; **implement** |
+| `orchestrator` | gather, implement, poller | `dev/reports/**`, `dev/DECISIONS.md` | bash, except `sed -i`, `tee`, continuance/directive paths | any source edit; reading the continuance or directive |
+| `gather` | nobody — leaf | nothing | read-only bash by discipline | edit entirely; spawning |
+| `implement` | nobody — leaf | files in its chunk | builds, tests, git inspection | `AGENTS.md`, reports, continuance, directive |
+| `document-master` | gather | docs, continuance, `directive.md` | bash; `AGENTS.md` patterns ask | `AGENTS.md`; code changes by mandate |
+| `poller` | nobody — leaf | nothing | `tail`, `ps`, `wc`, and `kill` on a confirmed hang | edit entirely; spawning; judging results |
 
-**The first scan does not block startup.** Creating `dev/` is instant; building
-the map runs in the background. `dev/.tree-health.json` says `ok: false` until
-the first scan lands, so a reader can always tell whether the map is ready
-rather than reading a stale one.
+Two details matter more than they look:
 
-**Secrets stay out of the record.** Workers are forbidden from putting raw keys,
-tokens, plaintext or ciphertext into a report — sizes only. `AGENTS.md` is
-read-only to every tier: if the canon is wrong, the loop escalates instead of
-editing it.
+- In opencode, `edit`, `write` and `patch` all resolve against the single `edit`
+  key. One `edit: deny` closes all three routes, and the engine — not the prompt —
+  refuses the write.
+- Every subagent has `question: deny`. A worker cannot stop and ask the operator
+  a question; escalation travels up the chain as text, and only the manager
+  renders it. Nobody can quietly widen their mandate by asking permission
+  sideways.
+
+Where the engine stops, the mandate takes over. `AGENTS.md` is denied to every
+writer, and the shell patterns that would overwrite it require approval. But
+`document-master` technically holds broad edit access: its "canon is
+propose-only" and "docs, no code" limits are rules, not permission entries. The
+permission layer closes the mechanical routes; the remaining boundaries are
+ownership and escalation, which is why those are stated as hard rules rather
+than suggestions.
+
+### One writer per artifact
+
+| Artifact | Sole writer | Everyone else |
+|---|---|---|
+| `dev/reports/{unix_ts}-{title}.md` | orchestrator | implement is denied; manager sees paths + digests |
+| `dev/SESSIONCONTINUANCE.md` | document-master | orchestrator read **and** edit denied; manager read-only |
+| `dev/directive.md` | document-master | same |
+| `dev/DECISIONS.md` | orchestrator | document-master proposes, never writes |
+| `AGENTS.md` | nobody — it is canon | read-only; escalation if it is wrong |
+| source tree | implement | orchestrator, gather, poller denied; doc-master docs-only |
+| git commit | a fresh orchestrator, through implement | manager decides, never executes |
+| `dev/TREE-*.md` | the generator, only | no agent writes the map by hand |
+
+Two writers to one file is how a record quietly becomes two contradictory
+records. One writer with no owner turns a record into a rumour.
+
+The report itself has a fixed six-part shape, appended in order by the
+orchestrator: **Header** → **DIRECTIVE** (the brief's assumptions, one per line)
+→ **GATHER** (per-assumption `CONFIRMED`/`DEVIATED` with `file:line`) →
+**IMPLEMENT** (what, why, how, files, dead code purged, the exact command and
+its pass/fail line) → **ORCHESTRATOR NOTES** → **LOG POINTERS** for long jobs.
+The continuance stays a terse pointer into these reports; detail lives here, not
+in the session file.
+
+The tier that did the work never commits it. An orchestrator stops at
+commit-readiness — proposed message, exact paths, distilled what and why — and
+returns. The manager decides. A fresh orchestrator executes the commit through an
+implement child, so the committer has no attachment to the change and the
+working context is never reused.
+
+### The gather protocol: how the system learns what is true
+
+The gather is the only place the system discovers reality before changing it.
+Its most expensive failure is not a wrong search — it is a **bounded search
+whose bound was never reported**. The system has already paid for this: a gather
+once reported that `provisionRecall` had zero callers. It had two live callers,
+an HTTP route, a CLI command, a dashboard proxy, and two UI buttons. The grep was
+correct; the conclusion was not. The caller would have built on it.
+
+So gathering is a method, not a grep:
+
+```mermaid
+flowchart LR
+  B["brief"] --> INV["1 · inventory the space<br/>before naming anything"]
+  INV --> FAL["2 · declare the falsifier<br/>what would prove this false"]
+  FAL --> SEARCH["search inside a space you can see"]
+  SEARCH --> NEG{"writing a negative?<br/>no callers · not wired · absent"}
+  NEG -->|yes| SWEEP["3 · seven-sweep<br/>exact · variants · surface names<br/>every repo · both directions<br/>dynamic dispatch · git -S"]
+  NEG -->|no| CHAIN["4 · chain both terminals<br/>human trigger ↕ real effect"]
+  SWEEP --> CHAIN
+  CHAIN --> STATE["5 · classify<br/>WIRED · EXISTS-BUT-UNREACHABLE · ABSENT"]
+  STATE --> ANCHOR["6 · re-resolve every anchor<br/>claimed vs actual"]
+  ANCHOR --> SECOND["7 · second-source load-bearing claims<br/>disagreement is the finding"]
+  SECOND --> LEDGER["8 · coverage ledger<br/>searched / not searched"]
+  LEDGER --> DONE{{"STATUS: COMPLETE<br/>means the method ran"}}
+```
+
+**Inventory before search.** Searching for the name you were handed can only find
+what the brief already knew. List the directory, enumerate the registered routes
+/ commands / exports first, then search inside a space you can actually see. It
+is the only way to discover the thing is called something else.
+
+**Declare the falsifier.** Before looking, state what evidence would prove the
+claim true and what would prove it false. A question you cannot falsify is one
+you will accidentally confirm.
+
+**Earn every negative.** "Has no callers", "is not wired", "does not exist" are
+the highest-risk sentences a gather can write. Before any of them, the full
+sweep: the exact symbol; casing and separator variants
+(`provisionRecall` → `provision-recall` → `provision_recall` →
+`PROVISION_RECALL`); every surface name the capability wears — CLI strings,
+route literals, RPC methods, env vars, DB columns, queue names, UI handlers;
+every repo in the workspace; CodeGraph in both directions; indirect invocation
+through dispatch tables, registries, dynamic import, string-keyed lookup; and
+`git log -S` for the commit that removed the last caller. Only after all seven
+may the negative be unqualified — and the sweep must be stated. Otherwise the
+only honest phrasing is "no callers *within the scope I searched*".
+
+**Follow the capability across every boundary.** A thing is renamed at every hop:
+internal function → exported symbol → HTTP route → client method → UI handler →
+CLI command → doc name. Chart both terminals — up to the human trigger, down to
+the real effect — and name the hop where the chain goes cold. That break is
+usually the finding.
+
+**Never collapse three different states.** `WIRED` means reachable from a real
+trigger, and the trigger is named. `EXISTS-BUT-UNREACHABLE` means it exists with
+no live automatic caller. `ABSENT` means it is genuinely not there, only after
+the seven-sweep. "Not automatic" is not "not wired", and neither is "does not
+exist".
+
+**Re-resolve every anchor.** Line numbers rot fastest, and a symbol may move
+files, not just lines. Never repeat a `file:line` from the brief, a report or a
+pointer without opening the file. Report actual versus claimed whenever they
+differ.
+
+**Second-source anything load-bearing.** Corroborate with a different *kind* of
+evidence: source, test, runtime output, git history, docs. When two sources
+disagree, the disagreement is the finding — report both and flag it. Never
+silently pick the one that fits the brief.
+
+**Report the boundary, then run a coverage ledger.** Every finding carries what
+was searched, where, and what was not searched. `STATUS: COMPLETE` means the
+method ran and every brief question has evidence-backed coverage — not that the
+worker ran out of ideas. An interrupted gather emits what it has and returns
+`STATUS: PARTIAL — done: …; remaining: …`, and its caller resumes the same task
+id rather than respawning a replacement. The 80-step cap produces a `PARTIAL`,
+never a loop; exhaustion is reported, not hidden.
+
+### Every forward pass re-validates its assumptions
+
+A task passes through several distillations:
+
+```
+operator's words → manager's brief → orchestrator's plan → implement's chunk directive
+```
+
+Each hop is lossy. A path that was right when the manager wrote the brief may
+have moved by the time an implement child opens it, and nothing in the chain
+notices unless something checks on touch. So the system treats every distilled
+claim as a hypothesis, never as ground truth.
+
+The rule is mechanical: **every dispatch states the assumptions its chunk
+depends on** — paths, signatures, current behavior, what a prior chunk changed —
+and the delegate confirms each against the actual files *before acting*:
+
+- `CONFIRMED` or `DEVIATED`, per assumption, with `file:line` evidence.
+- A single `DEVIATED` stops the line: re-gather the drifted surface, fix the
+  plan, re-dispatch. A delegate never reconciles drift silently and never widens
+  scope to make the brief true.
+- Only confirmed assumptions carry forward. The rest are marked **unverified**
+  in the next brief instead of being quietly promoted.
+- The same check applies to every later pass — follow-on gathers, fix chunks,
+  documentation edits — not just the first implement.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant M as manager
+  participant O as orchestrator
+  participant G as gather
+  participant I as implement
+  M->>O: brief — already a distillation
+  O->>G: chart the surface + confirm these assumptions
+  G-->>O: CONFIRMED / DEVIATED per assumption, file:line
+  alt any DEVIATED
+    O->>O: stop the line · re-gather · re-plan
+  else all CONFIRMED
+    O->>I: one chunk + the confirmed assumptions
+    I->>I: re-check before the first edit
+    I-->>O: hand-up + verbatim pass/fail
+    O->>O: read the diff · write the report
+  end
+  O-->>M: one summary + report hand-up block
+  M->>M: accept as provisional truth
+```
+
+The manager's stance is deliberately lazy: it accepts the orchestrator's summary
+as **provisional truth** and does not re-verify it. The next task's gather is the
+check. This keeps the expensive tier cheap and puts verification where the file
+actually is. The report's GATHER section is where that verification becomes
+durable: assumption by assumption, `CONFIRMED` or `DEVIATED`, with the locator.
+
+The other half of the arrangement is that verification happens **once, by the
+tier that can do it**. `implement` is the sole executor of builds, tests and
+smoke; its chat hand-up must carry the exact command and the verbatim pass/fail
+line. The orchestrator consumes that result and never re-runs it, and the
+manager never sees the output at all — only the digest. Re-execution is wasted
+tokens, not added safety. A hand-up missing its pass/fail line is incomplete and
+gets resumed, not accepted.
+
+### The map: an input that can repair itself
+
+Planning costs one read, not a dozen `find` calls, and a planner never reads
+code just to learn where things live. The map is structure only — names,
+directories, counts — never contents. It is also written by two independent
+paths that share one generator, because a map refreshed only by events is stale
+exactly when an event is missed.
+
+```mermaid
+flowchart TD
+  EV["file-change · session-idle"] --> WD["watchdog plugin<br/>debounced"]
+  TICK["60s tick"] --> DIRTY{"dirty or older than 10 min?"}
+  DIRTY -->|yes| SCAN["take dev/.tree.lock"]
+  DIRTY -->|no| HEALTH_ONLY["rewrite health only"]
+  MCP["agent calls devtree_status"] --> Q{"stale · not ok · missing?"}
+  Q -->|no| HEALTH_ONLY
+  Q -->|yes| REF["devtree_refresh"]
+  REF --> SCAN
+  WD --> SCAN
+  SCAN --> GEN["one shared generator<br/>lib/tree-map.mjs"]
+  GEN --> WRITE["atomic write: index + bounded slices"]
+  WRITE --> HEALTH["derive health from the files"]
+```
+
+The invariants that make two writers safe:
+
+- **One generator, two callers.** The plugin and the MCP server import the same
+  `lib/tree-map.mjs`. Neither owns a copy, so they cannot drift.
+- **One lock, cross-process.** Every scan takes `dev/.tree.lock`. A lock left by
+  a dead PID is stolen immediately; a lock older than two minutes is treated as
+  garbage even if the PID looks alive, so a crashed scan never blocks the next
+  refresh.
+- **Atomic writes.** Temp file plus rename, so a reader sees the old map or the
+  new one, never half of either.
+- **Freshness is derived from files, not process memory.** The index carries a
+  `generated:` stamp; health is computed from that stamp. The watchdog's own
+  liveness lives in a separate file, so "the map is stale" and "the watchdog is
+  dead" stay distinguishable.
+- **Five minutes is the contract.** Older than five minutes is stale by
+  definition. `devtree_status` reads and never scans; `devtree_refresh` is a
+  no-op on a fresh map and a full repair on a stale or unhealthy one.
+- **The first scan never blocks startup.** The scaffold lands instantly and the
+  map builds in the background; health reports `ok: false` until it does.
+- **A broken scan says so in the map itself.** Failure writes
+  `WARNING - … STOP AND ESCALATE` at the top of the index. The status reader
+  treats that as not-ok, and every tier is told to escalate rather than plan.
+  A stale map is repairable; a map that cannot be refreshed halts dispatch.
+- **Bounded by construction.** Depth 3, 24 filenames per directory before
+  `… (+N more)`, 1,200-line slices, 500-row documentation slices, recursive
+  splitting before truncation. A whole map used to reach a megabyte on a real
+  workspace; the planner was being told to read a file bigger than its context.
+
+### Bootstrap is structural, not path-based
+
+The plugin decides whether to act from a property of the project, never from a
+hardcoded directory: the root is a git repository, or it carries `AGENTS.md`, or
+it already has `dev/`, or one of its children is a git repository. A multi-repo
+workspace qualifies through its children. Opening opencode in an arbitrary
+folder does nothing.
+
+Nothing existing is overwritten. If the plugin did not create `dev/`, it adds
+only a managed ignore block for the artifacts this system owns — never a blanket
+`*` that could hide real source from git. The same care applies to the map: it
+describes the repository, not itself, and a real `dev/` source directory is
+still shown.
+
+### Fan-out is gated on correctness, not capacity
+
+The orchestrator dispatches over a remote API with no shared model slot, so
+parallelism is cheap. The limit is not capacity; it is collisions.
+
+- **Parallel** only across genuinely disjoint files with no ordering dependency,
+  issued in one message and consumed together.
+- **Strictly sequential** whenever two chunks share a file, or one chunk's output
+  is the next chunk's input. The shared contract — types, interfaces — always
+  lands and is verified before its dependents fan out.
+- A write collision costs far more than the wall clock a fan-out saves.
+
+The manager may run several orchestrators, but only after using an orchestrator
+as an information-gatherer first. Research the workload, then partition it
+precisely. "Spawn more agents" is not the strategy; disjoint scope is.
+
+### A long job is observable or it does not run
+
+Anything over roughly a minute is started backgrounded, with both streams going
+to a timestamped logfile under `dev/runs/<job>/`, a pidfile, and per-unit
+progress lines. Watching it is offloaded to a poller with the logfile, checkpoint,
+pid, planned total, hang window (about three minutes) and, where relevant, an
+orphan-cleanup check. The operator can see the tail stream into the TUI and can
+interrupt it.
+
+The orchestrator takes no turns while the job and its poller run — no peeks, no
+side checks. A job with no new output inside its window is treated as hung: kill
+it, run the cleanup check, capture the last lines, report. A multi-minute
+blocking call is forbidden, and so is a delegate tailing the log itself.
+
+### Recovery: a delegate is never abandoned
+
+Work is never dropped because a stream died. Every dispatch gets a unique tagged
+title, and **the title is the recovery key**. Recovery is three steps:
+
+1. the sqlite lookup — scoped to the caller's own children, with the title
+   verbatim including its `(@agent subagent)` suffix, because a paraphrase
+   returns zero rows and an unscoped prefix match can return a different branch
+   of the tree;
+2. a status-query resume of the same task id;
+3. an id-equality check that the session resumed is the one that was dispatched.
+
+Never respawn a replacement (that duplicates work), never resume a finished task,
+and cap it at ten attempts. On the tenth failure the orchestrator stops all work
+and escalates: a repeated stall is a transport or system defect, and diagnosing
+it outranks the stalled task. A long job going output-silent is a different
+failure with a different protocol — the poller watches the log, and no new
+progress inside the hang window means kill and report.
+
+### Findings are filtered, not harvested
+
+Workers may volunteer a `FINDING:` — something non-obvious that cost them a wrong
+turn to learn. The channel is deliberately narrow, and the orchestrator is the
+filter. A finding survives only if it is **non-obvious** (no doc states it),
+**earned** (something failed or surprised the worker), **evidenced** (`file:line`
+or verbatim output), and **reusable** (one line the next agent can act on).
+
+The orchestrator opens every citation it forwards. A citation that does not
+support its claim is rejected outright — not repaired, not caveated — and the
+child that produced it is noted. A finding that merely restates the brief, names
+no dead end, or dies with the task is rejected too. Most tasks forward zero, and
+that is the normal, correct outcome. An invented finding poisons the docs; a
+missing one costs one rediscovery.
+
+Survivors go to the document-master with a proposed home. The manager relays
+them; it does not re-judge them. A finding that never reaches the docs was paid
+for twice — once to learn, once to relearn — which is why the loop-end
+documentation pass is a gate, not a formality.
+
+### The docs are verified against the code, not against the reports
+
+`document-master` does not take a report's word for it. It reads its directive,
+reads the named docs **in full**, derives the auxiliary docs the change implicates,
+then fans out read-only gathers in waves of four to six. Each gather gets one
+coherent surface and three to six falsifiable questions, with the exact doc
+claims quoted. It must return a per-claim `CONFIRMED` / `DEVIATED` /
+`INDETERMINATE` verdict plus `file:line`, the **means** (the command or search
+space), and the falsifier: "if you cannot find X, report the space you searched."
+
+`INDETERMINATE` is a real option; a guess is worse than nothing. Then the
+document-master reconciles by edit, or archive-with-pointer, and implements
+alone. Canon is always propose-only. It never deletes; deletion is the operator's
+call. Its continuance edit has three tests — is it current, is it true, can it be
+verified — and a strict net-neutral policy: trim first, add only a pointer, never
+let the file accumulate.
+
+### Secrets stay out of the record
+
+Reports, logs, pointers and hand-ups never carry raw keys, tokens, DEKs,
+plaintext or ciphertext — sizes only, and the rule is repeated in every tier's
+file because every tier writes somewhere. `AGENTS.md` is read-only canon: if it
+is wrong or stale, the loop escalates with `file:line` evidence and the operator
+decides. A canon edit is never a side effect of a task.
+
+### The operator is the last fence
+
+Every tier has an escalation list, and they all terminate in the same place:
+UX questions the canon does not answer, a tradeoff between two correct paths, a
+locked-decision change, a security or blast-radius implication, a new gap, a
+delegate that exhausted its resumes. The operator owns UX, architecture, locked
+decisions, sprint goals, tradeoffs and commit approval — and is explicitly not
+expected to read source or grep.
+
+The manager's report is written for a non-engineer: what the problem is, how we
+got here, one bullet per option with a recommendation, honest pros and cons, at
+least one alternative and one failure mode. Judgment calls are labelled as
+judgment calls so they can be vetoed. The manager includes the full handed-up
+report paths, never a paraphrase.
+
+### Memory is a file, not a conversation
+
+Compaction is treated as lossy by design. On every compaction a hook injects the
+on-disk pointers — the continuance, the directive, the reports, both map indices,
+and the `devtree` pair — into the summary request. The prose can be summarized
+because the pointers are not. A subagent that loses its chat is told to re-read
+its brief and its in-progress ledger, not to reconstruct detail from memory.
+
+`SESSIONCONTINUANCE.md` is one physical line per topic, always pointer-shaped:
+`STATUS <topic> · report:<file> · commit:<hash> · live?<y/n>`. Detail never
+inlines there. The reports are the durable store; the continuance is the index a
+fresh context reads first.
+
+### The checks, in one table
+
+| Guarantee | Enforced by |
+|---|---|
+| The planner never changes anything | default-deny permissions; implement is the only writer of source |
+| One artifact, one writer | ownership rules plus read/edit denies per tier |
+| Verification happens once | implement is the sole executor; orchestrator consumes, never re-runs |
+| No silent drift | every forward pass re-checks its assumptions; `DEVIATED` stops the line |
+| No half-information | gather inventory, falsifiers, seven-sweep negatives, coverage ledger |
+| No orphaned work | title-keyed recovery; resume, never respawn; ten attempts then halt |
+| No invented knowledge | four-gate findings filter with citation checks; zero is normal |
+| Docs track the code | document-master verifies claims with its own gathers |
+| A stale map cannot poison a plan | derived freshness, dual repair path, loud failure contract |
+| Compaction cannot lose the thread | on-disk pointers re-injected on every compaction |
+| The human keeps the decisions | escalation lists terminating at the operator |
+
+The whole thing is six prompts, two plugins, one generator, and one MCP server —
+but the behaviour comes from the constraints between them, not from any single
+agent being clever.
 
 ---
 

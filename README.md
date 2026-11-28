@@ -50,11 +50,41 @@ dev/
 ├── TREE-FILE.md            ← index of the code map
 ├── TREE-FILE-<name>.md     ← the map itself, split so it stays readable
 ├── TREE-MD.md              ← index of the documentation map
-└── TREE-MD-<name>.md
+├── TREE-MD-<name>.md
+├── .tree-health.json       ← derived freshness (map timestamp, not process memory)
+├── .tree-watchdog.json     ← liveness of the background watchdog
+├── .tree-scan-stamp        ← last scan metadata
+└── .tree.lock              ← cross-process scan lock
 ```
 
 It works in a single-repo project and in a multi-repo workspace. It never
 overwrites anything: if `dev/` already exists, it only adds what is missing.
+
+---
+
+## Refreshing the map
+
+The map is written by two paths that share one generator (`lib/tree-map.mjs`):
+
+1. **The watchdog** — a plugin running in the opencode server. It rescans on
+   file-change and session-idle events, re-checks every 60 seconds, and forces a
+   scan every 10 minutes.
+2. **The `devtree` MCP server** — on demand, from any agent:
+   - `devtree_status` — reads the map's own `generated:` stamp. Never scans.
+     Returns `stale`, `ok`, `age_seconds`, `slices`, and whether the watchdog
+     is alive.
+   - `devtree_refresh` — a full rescan **if the map is older than five minutes**
+     (or unhealthy), a no-op otherwise. Pass `force: true` to always rescan.
+
+A map older than five minutes is stale by definition. The agents call
+`devtree_status` before trusting the maps and `devtree_refresh` when it reports
+stale — so a missed event or a dead watchdog is repaired by the next agent that
+touches the map, instead of silently poisoning its plan.
+
+Both paths take `dev/.tree.lock`, so they never interleave, and every file is
+written atomically. Freshness is derived from the files, never from a process's
+memory, so the two writers cannot disagree.
+
 
 ---
 
@@ -145,8 +175,10 @@ editing it.
 
 ## Install
 
-Requires `opencode` 2.x on your `PATH`, and `git`. Tested on opencode 2.2.5,
-macOS and Linux.
+Requires `opencode` 2.x on your `PATH`, `git`, and `node` 18+ (the `devtree`
+MCP server is a plain node script — set `DEV_TREE_NODE` to an absolute binary if
+`node` is not on the PATH opencode inherits). Tested on opencode 2.2.5, macOS
+and Linux.
 
 ```sh
 git clone https://github.com/InevitablyCurious/GitRdun ~/GitRdun
@@ -222,8 +254,8 @@ The tiers are not equal, and the split is deliberate:
 - **It is opinionated.** The manager is deliberately crippled. If you want an
   agent that just does the work, use opencode's normal agents.
 - **This is a working system, not a framework.** There is no plugin API for new
-  tiers, no config schema, no test suite. It is six prompt files and two plugins
-  that are known to work together.
+  tiers, no config schema, no test suite. It is six prompt files, two plugins,
+  one shared generator and one MCP server that are known to work together.
 
 ---
 

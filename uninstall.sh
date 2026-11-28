@@ -9,7 +9,7 @@ SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 CONFIG="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
 removed=0
 
-for dir in agent plugin; do
+for dir in agent plugin lib mcp; do
   [ -d "$SRC/$dir" ] || continue
   for f in "$SRC/$dir"/*; do
     [ -e "$f" ] || continue

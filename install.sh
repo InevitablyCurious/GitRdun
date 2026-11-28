@@ -13,6 +13,8 @@ SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 CONFIG="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
 AGENTS="$CONFIG/agent"
 PLUGINS="$CONFIG/plugin"
+LIBS="$CONFIG/lib"
+MCPS="$CONFIG/mcp"
 STAMP=$(date +%Y%m%d-%H%M%S)
 MODE=link
 
@@ -29,7 +31,15 @@ if ! command -v opencode >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$AGENTS" "$PLUGINS"
+# The devtree MCP server is a plain node script (no build step). The plugin
+# spawns it with `node`, so node must be on PATH — or set DEV_TREE_NODE.
+if ! command -v node >/dev/null 2>&1; then
+  echo "node is not on PATH. The devtree MCP server needs node (18+)." >&2
+  echo "Install node, or set DEV_TREE_NODE to an absolute node binary before opencode starts." >&2
+  exit 1
+fi
+
+mkdir -p "$AGENTS" "$PLUGINS" "$LIBS" "$MCPS"
 
 place() {
   src=$1
@@ -67,6 +77,19 @@ done
 echo "Plugins -> $PLUGINS"
 for f in "$SRC"/plugin/*.ts; do
   place "$f" "$PLUGINS/$(basename "$f")"
+done
+
+# lib/ is shared by the plugin and the MCP server; mcp/ is the stdio server the
+# plugin registers with opencode. Both must resolve relative to the PLUGIN file,
+# so they are installed side by side with plugin/ and agent/.
+echo "Shared  -> $LIBS"
+for f in "$SRC"/lib/*; do
+  place "$f" "$LIBS/$(basename "$f")"
+done
+
+echo "MCP     -> $MCPS"
+for f in "$SRC"/mcp/*; do
+  place "$f" "$MCPS/$(basename "$f")"
 done
 
 cat <<EOF

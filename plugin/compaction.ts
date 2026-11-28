@@ -28,8 +28,9 @@ export default Plugin.define({
           "- AGENTS.md at the project root — always-applied directives for THIS repository: the manager→orchestrator→{gather,implement} delegation hierarchy, the document-master, and the context-management rules. If this repository has none, say so once and proceed.",
           "- dev/reports/ — verbatim what/why/how + dead-code-purged records, plus per-task `*-LEDGER.md` files, from this session's implement/orchestrator runs.",
           "- dev/TREE-FILE.md + dev/TREE-MD.md — structure and documentation indices; each is an index of slices, so read the index then only the slices you need.",
+          "- devtree_status / devtree_refresh — the MCP pair that reports and repairs map freshness. Call devtree_status before trusting the maps; call devtree_refresh if it reports stale (older than 5 minutes) or not ok. Never read or edit dev/.tree-health.json by hand.",
           "- IF YOU ARE A SUBAGENT MID-TASK (orchestrator/implement): your high-value state lives on disk, NOT in this chat — re-read your TASK BRIEF and your in-progress `*-LEDGER.md` + chunk reports under dev/reports/ before continuing.",
-          "These paths are relative to the project root opencode was launched in. Do NOT reconstruct lost detail from memory — re-read the file. Preserve across this compaction: the ACTIVE task, key decisions, files in flight, commit hashes, and any pending escalation to Walter.",
+          "These paths are relative to the project root opencode was launched in. Do NOT reconstruct lost detail from memory — re-read the file. Preserve across this compaction: the ACTIVE task, key decisions, files in flight, commit hashes, and any pending escalation to the operator.",
         ].join("\n"),
       })
     })

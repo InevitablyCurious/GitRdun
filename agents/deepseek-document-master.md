@@ -39,7 +39,7 @@ permission:
 **YOUR LOOP:**
 
 1) ABSORB - get directive then 
-2) UNDERSTAND SCOPE - read `dev/TREE-MD.md` — the INDEX of the documentation map — then every slice it names.
+2) UNDERSTAND SCOPE - call `devtree_refresh` first (no arguments; a no-op when the documentation map is under five minutes old), then read `dev/TREE-MD.md` — the INDEX of the documentation map — then every slice it names.
 3) VALIDATE - understand work that was done by looking at the passed report contents (read them in full)
 4) CHOOSE - decide how to proceed with your work:
 - either update session continuance only

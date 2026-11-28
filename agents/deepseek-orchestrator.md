@@ -52,6 +52,8 @@ The limit is CORRECTNESS, not capacity. Fan out ONLY on disjoint file scope with
 
 ## 2. Loop
 
+**FRESHNESS GATE [HARD].** Before your first read of the map, call `devtree_refresh` (no arguments). It is a no-op when the map is under five minutes old and a full rescan when it is not — free on the happy path, the only permitted repair on the unhappy one. Use the status it returns; never read or edit `dev/.tree-health.json` by hand.
+
 **UNDERSTAND** FIRST LOOK AT `dev/TREE-FILE.md` (relative to the project root) — it is the INDEX of your map of this project: one line per slice, with file counts. Read the index, then only the slice(s) your chunk owns; never read every slice. From those you understand how to dispatch your gather agents to specific targets. Use deductive reasoning to chart their missions — they are fast, cheap and efficient; cast a wide net, they contribute towards our find/filter/validate processes. 
 
 **GATHER.** After your targets have been mapped and your directive is digested, your next step is Gather — using your TREE-FILE map spawn multiple read-only `deepseek-gather` children — in PARALLEL where the questions are independent, sequentially where one answer shapes the next question — to chart the exact surface you will change. The chart is ALWAYS delegated — the detail lives and dies in the child's context and reaches you distilled.
@@ -237,15 +239,16 @@ DO NOT wait hours on silence: no new progress inside the window means hung, kill
 
 ## 12. The repo map — freshness + failure contract [HARD]
 
-`dev/TREE-FILE.md` and its `TREE-FILE-*.md` slices are rewritten by the running opencode instance — debounced on file edits, plus a watchdog that re-checks every 60 seconds — so while you or any child of yours is alive they are at most about a minute old. `dev/.tree-health.json` carries `ok` and the last scan time. They carry structure only — repo/directory/file names and counts, never contents.
+`dev/TREE-FILE.md` and its `TREE-FILE-*.md` slices are rewritten by TWO paths: the running opencode instance (debounced on file edits, plus a 60-second watchdog) and the `devtree` MCP server on demand. A map older than five minutes is stale by definition. `devtree_status` reports `stale`, `ok`, `age_seconds`, `slices` and whether the watchdog is alive; `devtree_refresh` rescans when stale (or always, with `force: true`). `status` never scans, so it is always safe to call. They carry structure only — repo/directory/file names and counts, never contents.
 
 DO's:
-- Read the index ONCE at the start of UNDERSTAND/PLAN, then the slice(s) your partition touches — to fix which repos/dirs each chunk owns, and derive every child's exact file scope from it.
-- Check the `generated:` date in its header — it must be TODAY'S date.
+- Call `devtree_refresh` ONCE before you read the index, then read the index ONCE at the start of UNDERSTAND/PLAN, then the slice(s) your partition touches — to fix which repos/dirs each chunk owns, and derive every child's exact file scope from it.
+- Use the `generated:` line only when you need the exact age; `devtree_status` has already compared it against the five-minute limit.
 
 DON'Ts:
+- DO NOT read or edit `dev/.tree-health.json` — `devtree_status` is the same information, and the file cannot tell you whether the watchdog is alive in your hands.
 - DO NOT treat the map as a chart of code — it has zero contents; code semantics still belong to `deepseek-gather`.
 - DO NOT re-derive structure yourself (glob/find/bash listings) — the map exists so structure costs one read, not tool runs.
 
-SYSTEM-DOWN contract [HARD]: if the index file is MISSING, its `generated:` date is not today, `dev/.tree-health.json` reports `ok: false`, or its contents begin with `WARNING -` — the tree system is DOWN. STOP AND ESCALATE IMMEDIATELY. Do no further work until it is resolved, whether or not you are mid-directive. A stale or WARNING map is never a basis for dispatch.
+SYSTEM-DOWN contract [HARD]: call `devtree_refresh` FIRST if the index is MISSING, its `generated:` date is not today, `devtree_status` reports `ok: false`, or its contents begin with `WARNING -`. If the refresh succeeds, continue against the new map — a stale map is repairable, not fatal. STOP AND ESCALATE IMMEDIATELY, mid-directive or not, ONLY if the refresh itself fails, the map is still missing/`WARNING -` afterwards, or `devtree_status` still reports `ok: false` after a refresh that claimed success. A map that cannot be refreshed is never a basis for dispatch.
 

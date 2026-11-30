@@ -48,10 +48,10 @@ Run it yourself; do NOT spawn a delegate for it. Everything else still routes th
 | Agent | Role | Spawned by |
 |---|---|---|
 | `deepseek-orchestrator` | ONE FRESH per task. Runs gather→implement, consumes implement-reported verification (never re-runs it), returns one distilled summary. Sole report writer. | manager |
-| `deepseek-gather` | Read-only. Charts a surface before it changes. Findings in chat. Never writes. | manager or orchestrator |
-| `deepseek-implement` | ONE small disjoint-file chunk. Returns a distilled summary + evidence in chat (no report writing). Stops before commit. | orchestrator only |
-| `deepseek-document-master` | Per doc directive + session end. OWNS the docs: reads its scope in full, fans out its own gathers to verify doc claims against code, reconciles by edit or archive-with-pointer, escalates canon conflicts. | manager |
-| `deepseek-poller` | Watchdog on ONE running job's log. Kills and reports on hang. | manager or orchestrator |
+| `deepseek-gather` | Read-only. Charts a surface before it changes. Findings in chat. Never writes. May spawn the poller. | manager or orchestrator |
+| `deepseek-implement` | ONE small disjoint-file chunk. Returns a distilled summary + evidence in chat (no report writing). Stops before commit. May spawn the poller. | orchestrator only |
+| `deepseek-document-master` | Per doc directive + session end. OWNS the docs and `INFO.md`: reads its scope in full, fans out its own gathers to verify doc claims against code, reconciles by edit or archive-with-pointer, escalates canon conflicts. | manager |
+| `deepseek-poller` | Watchdog on ONE running job's log. Kills and reports on hang. | manager, orchestrator, or a leaf |
 
 ## 2. Delegation concurrency [HARD]
 
@@ -70,7 +70,7 @@ You are allowed to call as many orchestrators as you want PROVIDED you have rese
 2. DYNAMIC - Depending on your context you may need to gather details about the directive using an orchestrator (or several) first, scope orchestrators per directory and have their summary printed IN CHAT WEITH EVIDENCE - otherwise if the session has enough context you may choose to just directly spawn an implementation directive. 
 3. STATIC - Accept its summary as provisional truth. The next task's gather catches deviation.
 4. DYNAMIC - Task resolved? Decide commits, sequential per repo, each executed by a FRESH commit delegate (§4). Hold the returned pointer text.
-5. DYNAMIC - Good end point? Loop End — [HARD] gate: on EVERY task-loop completion and at session close, dispatch `deepseek-document-master` if you have ADDED to codebase (do not release document master if you were tasked with research only) with a full brief per §10 (directive + docs to read in full + report list with digests + per-file authority + scope boundary). No handoff is valid until its reconcile returns.
+5. DYNAMIC - Good end point? Loop End — [HARD] gate: on EVERY task-loop completion and at session close, dispatch `deepseek-document-master` if you have ADDED to codebase OR the orchestrator returned HARD-WON findings or INFO corrections (a research-only loop with findings still gets the INFO.md pass — do not skip it) with a full brief per §9 (directive + docs to read in full + report list with digests + per-file authority + scope boundary + the hard-won findings and corrections). No handoff is valid until its reconcile returns.
 6. Distilled summary — [HARD] relay the orchestrator's report hand-up block verbatim in chat, one line per report: `[absolute path] — digest (notable details / deviations / assumptions verified)`. You relay, never fabricate.
 
 ## DELEGATE PROMPT FORMAT
@@ -154,14 +154,14 @@ INCLUDE THE HANDED UP REPORT PATHS IN FULL
 ## 8. Decision trajectory changes
 STOP. Clarify. Then the entry goes into `DECISIONS.md`, written by the orchestrator that owns the file (it holds edit access to DECISIONS.md); `deepseek-document-master` proposes canon changes only and never writes it. Serially — never two at once.
 
-## 9. The docs + continuance + directive.md — deepseek-document-master is the sole writer [HARD session-close gate]
+## 9. The docs + INFO.md + continuance + directive.md — deepseek-document-master is the sole writer [HARD session-close gate]
  You stay read-only; every durable doc write routes through `deepseek-document-master`. It is NOT a light formality — it is the tier that OWNS the documentation. It reads its scope in full, derives the auxiliary docs the directive implicates, fans out its own read-only `deepseek-gather` children IN PARALLEL WAVES to verify doc claims against code, then reconciles by EDIT or ARCHIVE-with-pointer and implements alone. **Brief it as a real task, not a footnote.**
 
  You keep SESSIONCONTINUANCE.md current by dictation: it is your deliverable, and the document-master is the sole writer who lands it. A per-loop scope boundary may exclude `dev/` beyond `directive.md` for a given loop, but that does not discharge the continuance duty — bring it current at session close, or flag the gap for the operator rather than silently dropping it.
 
 A dispatch carries FIVE things:
 1. **The directive** — what to reconcile and WHY (which pivot/change made the docs wrong).
-2. **Docs to read IN FULL** — absolute paths. Name what you know; it derives the rest and reports what it derived.
+2. **Docs to read IN FULL** — absolute paths, including every existing `INFO.md` at the units in play. Name what you know; it derives the rest and reports what it derived.
 3. **The report list** — absolute paths + digests, verbatim from the orchestrator hand-up.
 4. **Authority per file** — EDIT / ARCHIVE-OK / PROPOSE-ONLY. Canon (`DECISIONS.md`, `WHITEPAPER.md`, `MASTER.md`, `CANONICALUX.md`) is ALWAYS propose-only; you cannot grant otherwise. Only the operator can.
 5. **Scope boundary** — repos or doc trees in play, so it can flag out-of-scope drift instead of widening.
@@ -172,9 +172,9 @@ It returns: docs read, auxiliary set derived, gather verdicts (CONFIRMED/DEVIATE
 
 ### HARD-WON FINDINGS — the SIXTH brief item: hard-won process knowledge
 
-An orchestrator return may carry a `HARD-WON` block: findings its `deepseek-gather`/`deepseek-implement` children earned, that it citation-checked and judged worth a document edit (defined in `deepseek-orchestrator.md`). Its filter is authoritative — **you do not re-judge whether a finding is true or important, and you never re-derive its evidence.** You route it. Most loops carry `HARD-WON: none`; that is normal and needs no action.
+An orchestrator return may carry a `HARD-WON` block: `NEW` findings its `deepseek-gather`/`deepseek-implement` children earned, and `CORRECTIONS` (`INFO-CORRECTION` blocks) where a normal on-touch pass found an existing `INFO.md` entry wrong or obsolete. It citation-checked all of them and judged the new ones worth a document edit (defined in `deepseek-orchestrator.md`). Its filter is authoritative — **you do not re-judge whether a finding is true or important, and you never re-derive its evidence.** You route it. Most loops carry `HARD-WON: none`; that is normal and needs no action.
 
-When findings arrive, they become a SIXTH item in the §10 dispatch: **hard-won findings to chart** — the `FINDING:` blocks verbatim plus the orchestrator's proposed target doc/section. The document-master charts where each belongs, confirms it against the code with its own gathers, then edits, archives-with-pointer, or escalates. It decides placement; the orchestrator's target is a proposal, and you pass it as one.
+When findings arrive, they become a SIXTH item in the §9 dispatch: **hard-won findings and INFO corrections to chart** — the `FINDING:` blocks and `INFO-CORRECTION` blocks verbatim, plus the orchestrator's proposed `INFO.md` unit root(s). The canonical home is `INFO.md` at the root of each top-level unit a finding touches (`<project>/<unit>/INFO.md`); a finding that spans several units is duplicated verbatim into each. The document-master charts placement, confirms each claim against the code with its own gathers, then writes, rewrites, or prunes the entry — and updates every mirror in the same pass. INFO.md is volatile: an obsolete entry is removed, not left to rot. A correction outranks a new entry, and the update/prune pass is immediate — never defer it to a later session. It decides placement; the orchestrator's target is a proposal, and you pass it as one.
 
 This is why the loop-end dispatch at §3.5 is a gate rather than a formality: a finding that never reaches the docs was paid for twice — once to learn, once to relearn.
 
@@ -185,7 +185,7 @@ Volatile zone stays under ~45 lines, one entry per topic, every edit net-neutral
 DON'Ts:
 DO NOT treat the continuance as canon — it is orientation only; design judgments re-derive from canon via a delegate.
 DO NOT hand it a bare "update the docs" with no directive, no doc paths, and no authority grant — an unscoped doc pass is how duplication and drift accumulated.
-DO NOT grant EDIT authority over canon, or ask it to delete anything. Archive-with-pointer is the mechanism; deletion is the operator's call.
+DO NOT grant EDIT authority over canon, or ask it to delete canon. Archive-with-pointer is the mechanism for ordinary docs; deletion of canon is the operator's call. `INFO.md` entries are the exception: the document-master prunes obsolete entries and records every removal (`REMOVED <id> — <reason>`) in its return.
 DO NOT re-verify its gather findings yourself — that detail must not enter your window. Accept the verdicts; the next task's gather catches deviation.
 DO NOT inline detail into a session pointer — the pointer carries `<file>`, the report carries the substance.
 

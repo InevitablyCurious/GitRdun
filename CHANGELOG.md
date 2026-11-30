@@ -7,6 +7,29 @@ tagged; entries are ordered newest first.
 
 ### Added
 
+- **`INFO.md` — volatile hard-won knowledge.** Findings that clear the
+  orchestrator's filter are persisted by `document-master` into `INFO.md` at the
+  root of each top-level unit they touch, duplicated verbatim when a finding
+  spans units. `orchestrator`, `implement` and `gather` read the relevant
+  `INFO.md` in full before acting, then validate entries only on touch — never by
+  audit — surfacing `INFO-CORRECTION` blocks that the document-master applies and
+  prunes in the same loop-end pass. The orchestrator's report gains a `HARD-WON`
+  trailer, and the loop-end document-master gate now fires for findings on
+  research-only loops.
+- **OpenHelper foreground fence** (`plugin/open-helper.ts`, renamed from
+  `dev-workspace.ts`): for `deepseek-*` agents, `tool.execute.before` rewrites
+  `background: true` to foreground on `shell` and `subagent`, caps every shell
+  call at two minutes, and the `session.context` hook removes the `background`
+  option from the schema the model sees. On a timeout, `tool.execute.after`
+  replaces the tool's "retry with a larger timeout" tail with tier-aware
+  guidance: the tier starts the job detached under `dev/runs/` and spawns a
+  foreground `deepseek-poller`; only the poller itself, which cannot spawn,
+  reports upward. `deepseek-implement`, `deepseek-gather` and
+  `deepseek-document-master` may now spawn `deepseek-poller`, so the loop needs
+  `experimental.subagent_depth >= 3` (manager → orchestrator → implement →
+  poller). A spawned delegate can no longer return to its caller before its
+  work does. The fence is registered once per project root and disposed with the
+  watchdog; a fence error is logged and cannot take the tree map down.
 - **`devtree` MCP server** (`mcp/tree-map-mcp.mjs`) — a stdio server exposing two
   tools:
   - `devtree_status` — reports `stale`, `ok`, `age_seconds`, `slices` and whether
@@ -26,8 +49,12 @@ tagged; entries are ordered newest first.
 
 ### Changed
 
-- `plugin/dev-workspace.ts` now owns only the runtime (bootstrap, dirty check,
-  debounce, 60-second watchdog, 10-minute ceiling) and registers the MCP server.
+- The tree-map plugin is now **OpenHelper** (`plugin/open-helper.ts`, id
+  `openhelper`); `install.sh` removes the old `dev-workspace.ts` symlink so an
+  upgraded install loads it once.
+- `plugin/open-helper.ts` (formerly `dev-workspace.ts`) now owns the runtime
+  (bootstrap, dirty check, debounce, 60-second watchdog, 10-minute ceiling) and
+  registers the MCP server.
 - Freshness and health are derived from the files, never from process memory, so
   the plugin and the MCP always agree.
 - One refcounted runtime and interval per project root.
@@ -42,6 +69,14 @@ tagged; entries are ordered newest first.
 
 ### Fixed
 
+- Spawned delegates could background a `subagent` or `shell` call and return to
+  their caller with the work unfinished. The OpenHelper fence now forces
+  foreground for `deepseek-*` agents, caps shell calls at two minutes, and
+  returns tier-aware timeout guidance instead of the tool's "retry with a larger
+  timeout" advice.
+- A plugin reload could keep hooks registered by the previous module. The fence
+  now carries a version and disposes/re-registers when it changes; a
+  `dev/.tree-fence.json` marker records the loaded version and hook count.
 - A second `setup()` for the same root could clear the only watchdog interval,
   leaving that project with no periodic scan until restart.
 - Health reported `"stale: last scan failed"` when only the documentation map

@@ -79,6 +79,16 @@ for f in "$SRC"/plugin/*.ts; do
   place "$f" "$PLUGINS/$(basename "$f")"
 done
 
+# The tree-map plugin was renamed to open-helper.ts. Drop the old symlink if it
+# points back into this repo, so a pulled install neither dangles nor loads the
+# plugin twice.
+if [ -L "$PLUGINS/dev-workspace.ts" ]; then
+  old=$(readlink "$PLUGINS/dev-workspace.ts")
+  case "$old" in
+    "$SRC"/*) rm -- "$PLUGINS/dev-workspace.ts"; printf '  removed  dev-workspace.ts (renamed to open-helper.ts)\n' ;;
+  esac
+fi
+
 # lib/ is shared by the plugin and the MCP server; mcp/ is the stdio server the
 # plugin registers with opencode. Both must resolve relative to the PLUGIN file,
 # so they are installed side by side with plugin/ and agent/.

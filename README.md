@@ -37,7 +37,9 @@ Three rules do most of the work:
 ## What happens when you open a repository
 
 The plugin creates a `dev/` folder the first time opencode loads in a project —
-no config, no init command:
+no config, no init command. The plugin is **OpenHelper**
+(`plugin/open-helper.ts`): the `dev/` scaffold, the tree-map watchdog and the
+spawned-agent foreground fence all live there.
 
 ```
 dev/
@@ -54,11 +56,14 @@ dev/
 ├── .tree-health.json       ← derived freshness (map timestamp, not process memory)
 ├── .tree-watchdog.json     ← liveness of the background watchdog
 ├── .tree-scan-stamp        ← last scan metadata
+├── .tree-fence.json        ← fence registration marker (version + hook count)
 └── .tree.lock              ← cross-process scan lock
 ```
 
-It works in a single-repo project and in a multi-repo workspace. It never
-overwrites anything: if `dev/` already exists, it only adds what is missing.
+`INFO.md` lives outside `dev/`, at the project root and at each top-level unit
+root; the document-master owns it. It works in a single-repo project and in a
+multi-repo workspace. It never overwrites anything: if `dev/` already exists, it
+only adds what is missing.
 
 ---
 
@@ -94,10 +99,10 @@ memory, so the two writers cannot disagree.
 |---|---|---|
 | `deepseek-manager` | Plans, dispatches, decides commits. Reads only the continuance, the directive, and report summaries. **Cannot edit or run commands.** | you |
 | `deepseek-orchestrator` | One per task. Runs gather → implement, writes the report, returns one distilled summary. | manager |
-| `deepseek-gather` | Read-only. Charts a surface before it is changed. Findings in chat, never writes. | manager or orchestrator |
-| `deepseek-implement` | One small, self-contained change. Builds, tests, reports verbatim output, stops before commit. | orchestrator |
-| `deepseek-document-master` | Owns the docs. Verifies doc claims against the code and reconciles them. | manager |
-| `deepseek-poller` | Watches one long-running job, kills it on a hang. | manager or orchestrator |
+| `deepseek-gather` | Read-only. Charts a surface before it is changed. Findings in chat, never writes. May spawn the poller for a long job. | manager or orchestrator |
+| `deepseek-implement` | One small, self-contained change. Builds, tests, reports verbatim output, stops before commit. May spawn the poller for a long job. | orchestrator |
+| `deepseek-document-master` | Owns the docs and `INFO.md`. Verifies doc claims against the code and reconciles them. May spawn gathers and the poller. | manager |
+| `deepseek-poller` | Watches one long-running job, kills it on a hang. | manager, orchestrator, or a leaf |
 
 You only ever talk to the manager.
 
@@ -114,15 +119,16 @@ You only ever talk to the manager.
 6. The orchestrator appends the results to the report and returns a summary.
 7. The manager decides on the commit and hands it to a fresh orchestrator.
 8. At the end, the **document-master** brings the docs and
-   `SESSIONCONTINUANCE.md` back in line with what actually changed.
+   `SESSIONCONTINUANCE.md` back in line with what actually changed, and persists
+   surviving hard-won findings into `INFO.md`.
 
 ---
 
 ## How the loop is actually built
 
-Six agents, one `dev/` directory, and a set of invariants enforced in code
-wherever the engine can — and in ownership rules where it cannot. The delegation
-is the visible part. The fences are the design.
+Six agents, one `dev/` directory, `INFO.md` at each unit root, and a set of
+invariants enforced in code wherever the engine can — and in ownership rules
+where it cannot. The delegation is the visible part. The fences are the design.
 
 ### The shape of a task
 
@@ -165,9 +171,9 @@ for the tiers that need room to work.
 |---|---|---|---|---|
 | `manager` | orchestrator, gather, poller, document-master | nothing | one read-only sqlite delegate-id lookup | every edit; all other bash; all source reads; **implement** |
 | `orchestrator` | gather, implement, poller | `dev/reports/**`, `dev/DECISIONS.md` | bash, except `sed -i`, `tee`, continuance/directive paths | any source edit; reading the continuance or directive |
-| `gather` | nobody — leaf | nothing | read-only bash by discipline | edit entirely; spawning |
-| `implement` | nobody — leaf | files in its chunk | builds, tests, git inspection | `AGENTS.md`, reports, continuance, directive |
-| `document-master` | gather | docs, continuance, `directive.md` | bash; `AGENTS.md` patterns ask | `AGENTS.md`; code changes by mandate |
+| `gather` | poller only | nothing | read-only bash by discipline | edit entirely; any other spawn |
+| `implement` | poller only | files in its chunk | builds, tests, git inspection | `AGENTS.md`, reports, continuance, directive; any other spawn |
+| `document-master` | gather, poller | docs, continuance, `directive.md` | bash; `AGENTS.md` patterns ask | `AGENTS.md`; code changes by mandate |
 | `poller` | nobody — leaf | nothing | `tail`, `ps`, `wc`, and `kill` on a confirmed hang | edit entirely; spawning; judging results |
 
 Two details matter more than they look:
@@ -196,6 +202,7 @@ than suggestions.
 | `dev/SESSIONCONTINUANCE.md` | document-master | orchestrator read **and** edit denied; manager read-only |
 | `dev/directive.md` | document-master | same |
 | `dev/DECISIONS.md` | orchestrator | document-master proposes, never writes |
+| `INFO.md` at each top-level unit root | document-master | orchestrator / implement / gather read-only, in full |
 | `AGENTS.md` | nobody — it is canon | read-only; escalation if it is wrong |
 | source tree | implement | orchestrator, gather, poller denied; doc-master docs-only |
 | git commit | a fresh orchestrator, through implement | manager decides, never executes |
@@ -208,7 +215,9 @@ The report itself has a fixed six-part shape, appended in order by the
 orchestrator: **Header** → **DIRECTIVE** (the brief's assumptions, one per line)
 → **GATHER** (per-assumption `CONFIRMED`/`DEVIATED` with `file:line`) →
 **IMPLEMENT** (what, why, how, files, dead code purged, the exact command and
-its pass/fail line) → **ORCHESTRATOR NOTES** → **LOG POINTERS** for long jobs.
+its pass/fail line) → **ORCHESTRATOR NOTES** → **LOG POINTERS** for long jobs,
+plus a **HARD-WON** trailer (`NEW` findings with their proposed `INFO.md` unit
+roots, and `INFO-CORRECTION` blocks with citations), or `HARD-WON: none`.
 The continuance stays a terse pointer into these reports; detail lives here, not
 in the session file.
 
@@ -436,6 +445,15 @@ parallelism is cheap. The limit is not capacity; it is collisions.
   lands and is verified before its dependents fan out.
 - A write collision costs far more than the wall clock a fan-out saves.
 
+The same rule is enforced at the tool boundary: for `deepseek-*` agents the
+OpenHelper plugin rewrites `background: true` to foreground on `shell` and
+`subagent` (and removes the option from the schema the model sees), so a
+delegate cannot return to its caller before its work does. Foreground shell
+calls are capped at two minutes; on a timeout the plugin replaces the tool's
+"retry with a larger timeout" tail with the loop's own instruction — start the
+job detached under `dev/runs/` and watch it with a foreground poller, or, for a
+leaf, report the long command to the orchestrator.
+
 The manager may run several orchestrators, but only after using an orchestrator
 as an information-gatherer first. Research the workload, then partition it
 precisely. "Spawn more agents" is not the strategy; disjoint scope is.
@@ -488,10 +506,35 @@ no dead end, or dies with the task is rejected too. Most tasks forward zero, and
 that is the normal, correct outcome. An invented finding poisons the docs; a
 missing one costs one rediscovery.
 
-Survivors go to the document-master with a proposed home. The manager relays
-them; it does not re-judge them. A finding that never reaches the docs was paid
-for twice — once to learn, once to relearn — which is why the loop-end
-documentation pass is a gate, not a formality.
+Survivors go to the document-master with the proposed `INFO.md` unit root(s). The
+manager relays them; it does not re-judge them. A finding that never reaches the
+docs was paid for twice — once to learn, once to relearn — which is why the
+loop-end documentation pass is a gate, not a formality.
+
+### Hard-won knowledge lives in `INFO.md`
+
+A finding that survives the filter does not stay in a report. `document-master`
+writes it to `INFO.md` at the **root of every top-level unit** the finding
+touches — `OpenDyno/control/INFO.md` for something about `control/`, and the
+same entry duplicated verbatim into `OpenDyno/grader/INFO.md` when the finding
+spans both. Root-level findings go in the project-root `INFO.md`. Nothing is
+written below a unit root, and `dev/` never holds an `INFO.md`.
+
+Every entry is one fact: category, what, what it cost to learn, `file:line`
+evidence, the one-line reuse, its mirrors, its source report, and the date it was
+last verified. `INFO.md` is volatile — a cache of verified knowledge, not a
+ledger. The document-master updates or prunes it on every loop-end pass:
+corrections outrank new entries, stale or irrelevant entries are removed (and
+every removal is recorded), and every mirror is rewritten in the same pass.
+
+`orchestrator`, `implement` and `gather` read the `INFO.md` of every unit they
+touch **in full, before anything else** — no grep, no skimming. They do not
+audit it. Validation is the forward-pass check the loop already runs: an entry
+that describes the surface a chunk touches becomes one of that chunk's
+assumptions, confirmed or deviated with `file:line` as the work proceeds, and a
+wrong or obsolete entry is handed up as an `INFO-CORRECTION` for the
+document-master to apply immediately. Untouched entries stay unverified; that is
+by design.
 
 ### The docs are verified against the code, not against the reports
 
@@ -505,8 +548,9 @@ space), and the falsifier: "if you cannot find X, report the space you searched.
 
 `INDETERMINATE` is a real option; a guess is worse than nothing. Then the
 document-master reconciles by edit, or archive-with-pointer, and implements
-alone. Canon is always propose-only. It never deletes; deletion is the operator's
-call. Its continuance edit has three tests — is it current, is it true, can it be
+alone. Canon is always propose-only. It never deletes canon; deletion of canon is
+the operator's call. `INFO.md` entries are the exception — it prunes obsolete
+entries and records each removal. Its continuance edit has three tests — is it current, is it true, can it be
 verified — and a strict net-neutral policy: trim first, add only a pointer, never
 let the file accumulate.
 
@@ -536,8 +580,8 @@ report paths, never a paraphrase.
 ### Memory is a file, not a conversation
 
 Compaction is treated as lossy by design. On every compaction a hook injects the
-on-disk pointers — the continuance, the directive, the reports, both map indices,
-and the `devtree` pair — into the summary request. The prose can be summarized
+on-disk pointers — the continuance, the directive, the reports, the `INFO.md`
+files, both map indices, and the `devtree` pair — into the summary request. The prose can be summarized
 because the pointers are not. A subagent that loses its chat is told to re-read
 its brief and its in-progress ledger, not to reconstruct detail from memory.
 
@@ -557,6 +601,7 @@ fresh context reads first.
 | No half-information | gather inventory, falsifiers, seven-sweep negatives, coverage ledger |
 | No orphaned work | title-keyed recovery; resume, never respawn; ten attempts then halt |
 | No invented knowledge | four-gate findings filter with citation checks; zero is normal |
+| Hard-won knowledge is reused, not relearned | `INFO.md` read in full by orchestrator/implement/gather; document-master updates or prunes it each loop-end |
 | Docs track the code | document-master verifies claims with its own gathers |
 | A stale map cannot poison a plan | derived freshness, dual repair path, loud failure contract |
 | Compaction cannot lose the thread | on-disk pointers re-injected on every compaction |
@@ -591,6 +636,10 @@ Then:
 moved aside as `*.bak-<timestamp>`, never deleted. Nothing is written into
 `opencode.json`; local plugins load automatically.
 
+The loop nests manager → orchestrator → implement → poller. Set
+`experimental.subagent_depth` to at least `3` in `opencode.json`; the default is
+`1`, and a lower value makes a leaf-spawned poller fail with a depth-limit error.
+
 On Windows, use `--copy` (or WSL) since symlinks need elevation:
 
 ```sh
@@ -604,6 +653,11 @@ cd ~/GitRdun && git pull
 ```
 
 With `--copy`, re-run `install.sh` afterwards.
+
+A pull that changes a plugin needs a service restart, not just a config reload:
+`opencode service restart`. The reload path can keep the previously imported
+plugin module cached; the restart guarantees the new module — and the fence — is
+the one running. `dev/.tree-fence.json` records the loaded version and hook count.
 
 ### Uninstall
 
@@ -644,8 +698,10 @@ The tiers are not equal, and the split is deliberate:
   five-line edit, not a config system.
 - **It expects a human.** The loop escalates design decisions, locked choices
   and commit approval to "the operator" — you. It will stop and wait.
-- **`dev/` grows.** Reports accumulate by design; that is the memory. Prune it
-  when it gets noisy.
+- **`dev/` grows; `INFO.md` is volatile.** Reports accumulate by design; that is
+  the memory. `INFO.md` is pruned and updated by the document-master each
+  loop-end, but an entry that outlives its usefulness is still a defect — prune
+  it when it gets noisy.
 - **It is opinionated.** The manager is deliberately crippled. If you want an
   agent that just does the work, use opencode's normal agents.
 - **This is a working system, not a framework.** There is no plugin API for new

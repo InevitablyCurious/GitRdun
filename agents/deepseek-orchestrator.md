@@ -208,9 +208,27 @@ DO NOT execute the commit yourself, and DO NOT await an in-thread go/no-go — a
 
 ## 9. The pointer
 
-You have no access to the continuance. Hand the pointer text up in your return, in the canonical pointer shape owned by `deepseek-document-master.md` (the continuance's sole writer). You return before the commit exists, so write `commit:proposed`; the manager substitutes the real hash when the commit delegate returns it. Two lines only for an open fork awaiting the operator.
+You have no access to the continuance and never write it. You supply ONE pointer line per topic; `deepseek-document-master` is its sole writer and sole validator. Emit exactly this shape, one physical line per topic, ASCII only, pipe-delimited:
+
+```
+STATUS <topic> | report:<path> | commit:<state> | live:<y|n>
+```
+
+For an open fork awaiting the operator, add a second line:
+
+```
+DRIFT <what drifted, ≤12 words> | report:<path>
+```
+
+- `<topic>` — 1–8 words, stable across passes, no `|`.
+- `report:` — project-root-relative path to the report.
+- `commit:` — always `proposed` here (the manager substitutes the real hash once the commit delegate returns it); use `none` only when there is no commit.
+- `live:` — `y` while the work is in flight, `n` once verified/committed.
+
+Example: `STATUS auth-token-refresh | report:dev/reports/1765432100-auth-token-refresh.md | commit:proposed | live:y`
 DON'Ts:
-Session pointers carry no inlined detail.
+- Session pointers carry no inlined detail.
+- DO NOT invent a shape, bullet the pointer, or spread it over multiple lines. If you cannot produce the line, return the report path and say so — the document-master reconstructs it.
 
 ## 10. Reports [HARD]
 

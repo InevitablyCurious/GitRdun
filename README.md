@@ -586,7 +586,10 @@ because the pointers are not. A subagent that loses its chat is told to re-read
 its brief and its in-progress ledger, not to reconstruct detail from memory.
 
 `SESSIONCONTINUANCE.md` is one physical line per topic, always pointer-shaped:
-`STATUS <topic> · report:<file> · commit:<hash> · live?<y/n>`. Detail never
+`STATUS <topic> | report:<path> | commit:<state> | live:<y|n>`, with
+`DRIFT <what drifted> | report:<path>` for an open fork. The format, its
+validation regex and its sole validator live in
+[`deepseek-document-master.md`](agents/deepseek-document-master.md). Detail never
 inlines there. The reports are the durable store; the continuance is the index a
 fresh context reads first.
 

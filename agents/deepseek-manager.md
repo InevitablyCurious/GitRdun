@@ -71,7 +71,7 @@ You are allowed to call as many orchestrators as you want PROVIDED you have rese
 3. STATIC - Accept its summary as provisional truth. The next task's gather catches deviation.
 4. DYNAMIC - Task resolved? Decide commits, sequential per repo, each executed by a FRESH commit delegate (§4). Hold the returned pointer text.
 5. DYNAMIC - Good end point? Loop End — [HARD] gate: on EVERY task-loop completion and at session close, dispatch `deepseek-document-master` if you have ADDED to codebase OR the orchestrator returned HARD-WON findings or INFO corrections (a research-only loop with findings still gets the INFO.md pass — do not skip it) with a full brief per §9 (directive + docs to read in full + report list with digests + per-file authority + scope boundary + the hard-won findings and corrections). No handoff is valid until its reconcile returns.
-6. Distilled summary — [HARD] relay the orchestrator's report hand-up block verbatim in chat, one line per report: `[absolute path] — digest (notable details / deviations / assumptions verified)`. You relay, never fabricate.
+6. Distilled summary — [HARD] relay the orchestrator's report hand-up block verbatim in chat, one line per report: `[absolute path] — digest (notable details / deviations / assumptions verified)`. Relay any pointer line (`STATUS … | report:… | commit:… | live:…` or `DRIFT … | report:…`) exactly as returned — never paraphrase, reformat, bullet, or "fix" it; the document-master is the only validator. You relay, never fabricate.
 
 ## DELEGATE PROMPT FORMAT
 

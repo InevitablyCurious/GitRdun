@@ -69,6 +69,14 @@ tagged; entries are ordered newest first.
 
 ### Fixed
 
+- The orchestrator was told to emit a `SESSIONCONTINUANCE.md` pointer in a shape
+  "owned by" `deepseek-document-master.md`, but the shape was never given to it,
+  so it invented one. The pointer format is now canonical and inline: one
+  pipe-delimited `STATUS <topic> | report:<path> | commit:<state> | live:<y|n>`
+  line per topic (plus `DRIFT <what drifted> | report:<path>` for an open fork),
+  defined with its validation regex in `deepseek-document-master.md`, inlined in
+  the orchestrator and manager prompts, and validated by the document-master as
+  the sole writer and validator.
 - Spawned delegates could background a `subagent` or `shell` call and return to
   their caller with the work unfinished. The OpenHelper fence now forces
   foreground for `deepseek-*` agents, caps shell calls at two minutes, and

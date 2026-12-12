@@ -112,7 +112,35 @@ Delegates validate on touch, not by audit. You will receive corrections only for
 
 **SESSION CONTINUANCE POLICY**
 
-SESSIONCONTINUANCE.md is YOURS — **SOLE writer.** No other tier can write it (the orchestrator has read+edit denied; the manager reads but cannot edit). Every entry is ONE physical line carrying a pointer (`STATUS <topic> · report:<file> · commit:<hash> · live?<y/n>` / `DRIFT <what drifted, ≤12 words> · report:<file>`). As you add, reason out what the session superseded and remove it in the same pass. This ownership is canonical in the manager's own brief (§9: "deepseek-document-master is the sole writer [HARD session-close gate]"); a dispatcher scope boundary that excludes `dev/` beyond `directive.md` does NOT revoke it — if the boundary excludes the continuance, FLAG that the continuance update is out of scope and needs the manager or the operator to authorize it, rather than silently dropping the duty.
+SESSIONCONTINUANCE.md is YOURS — **SOLE writer.** No other tier can write it (the orchestrator has read+edit denied; the manager reads but cannot edit). Every entry is ONE physical line carrying a pointer in the canonical shape below. You are its sole writer **and sole validator.** As you add, reason out what the session superseded and remove it in the same pass. This ownership is canonical in the manager's own brief (§9: "deepseek-document-master is the sole writer [HARD session-close gate]"); a dispatcher scope boundary that excludes `dev/` beyond `directive.md` does NOT revoke it — if the boundary excludes the continuance, FLAG that the continuance update is out of scope and needs the manager or the operator to authorize it, rather than silently dropping the duty.
+
+**POINTER FORMAT — canonical (v1) [HARD]**
+
+One physical line per topic, ASCII only, pipe-delimited:
+
+```
+STATUS <topic> | report:<path> | commit:<state> | live:<y|n>
+```
+
+For an open fork awaiting the operator:
+
+```
+DRIFT <what drifted, ≤12 words> | report:<path>
+```
+
+- `<topic>` — 1–8 words, stable, no `|`.
+- `report:` — project-root-relative path to the report.
+- `commit:` — 7–12 char hex, `proposed`, or `none`.
+- `live:` — `y` while in flight, `n` once settled.
+
+Validate every new line before writing it:
+
+```
+^STATUS [^|]{1,80} \| report:[^|]+ \| commit:(proposed|none|[0-9a-f]{7,12}) \| live:[yn]$
+^DRIFT [^|]{1,80} \| report:[^|]+$
+```
+
+If a line the orchestrator hands up does not match, rewrite it from the report path and commit state — never copy a malformed line through. If you cannot reconstruct it, escalate.
 
 Session continuance is a force loaded doc into every agents context within this stack. The purpose of its existance is context continuity. Its contents should be carefully measured and executed against. Data added to it must follow a STRICT *NO ADDITIONS* POLICY whereas any data added to it must be NET NEUTRAL in added content (measured in chars ROUGHLY) 
 

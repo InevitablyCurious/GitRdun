@@ -42,6 +42,7 @@ permission:
     "git show-ref *": allow
     "git for-each-ref *": allow
     "git cat-file *": allow
+    "git check-ignore *": allow
     "git branch --show-current": allow
     "git branch --list*": allow
     "git branch -a*": allow
@@ -64,6 +65,7 @@ permission:
     "git -C * show-ref *": allow
     "git -C * for-each-ref *": allow
     "git -C * cat-file *": allow
+    "git -C * check-ignore *": allow
     "git -C * branch --show-current": allow
     "git -C * branch --list*": allow
     "git -C * branch -a*": allow
@@ -73,6 +75,7 @@ permission:
     "git -C * stash list*": allow
     "git -C * worktree list*": allow
     "echo *": allow
+    "printf *": allow
     "file *": allow
     "stat *": allow
     "readlink *": allow
@@ -82,6 +85,8 @@ permission:
     "cmp *": allow
     "shasum *": allow
     "md5 *": allow
+    "od *": allow
+    "sed -n *": allow
     "tree *": allow
     "jq *": allow
     "* >*": deny
@@ -104,6 +109,7 @@ permission:
     "* -fprint*": deny
     "* -fls*": deny
     "* -fprintf*": deny
+    "sed -n *w *": deny
   task:
     "*": deny
     "deepseek-poller": allow

@@ -22,9 +22,102 @@ permission:
     "dev/DECISIONS.md": allow
     "**/INFO.md": deny
   bash:
-    "*": allow
-    "sed -i*": deny
-    "tee *": deny
+    "*": deny
+    "cd *": allow
+    "ls *": allow
+    "pwd": allow
+    "cat *": allow
+    "head *": allow
+    "tail *": allow
+    "wc *": allow
+    "sort *": allow
+    "cut *": allow
+    "tr *": allow
+    "grep *": allow
+    "rg *": allow
+    "find *": allow
+    "git status *": allow
+    "git log *": allow
+    "git diff *": allow
+    "git show *": allow
+    "git ls-files *": allow
+    "git grep *": allow
+    "git blame *": allow
+    "git rev-parse *": allow
+    "git rev-list *": allow
+    "git merge-base *": allow
+    "git describe *": allow
+    "git show-ref *": allow
+    "git for-each-ref *": allow
+    "git cat-file *": allow
+    "git check-ignore *": allow
+    "git branch --show-current": allow
+    "git branch --list*": allow
+    "git branch -a*": allow
+    "git branch -v*": allow
+    "git remote -v*": allow
+    "git config --get*": allow
+    "git stash list*": allow
+    "git worktree list*": allow
+    "git -C * status *": allow
+    "git -C * log *": allow
+    "git -C * diff *": allow
+    "git -C * show *": allow
+    "git -C * ls-files *": allow
+    "git -C * grep *": allow
+    "git -C * blame *": allow
+    "git -C * rev-parse *": allow
+    "git -C * rev-list *": allow
+    "git -C * merge-base *": allow
+    "git -C * describe *": allow
+    "git -C * show-ref *": allow
+    "git -C * for-each-ref *": allow
+    "git -C * cat-file *": allow
+    "git -C * check-ignore *": allow
+    "git -C * branch --show-current": allow
+    "git -C * branch --list*": allow
+    "git -C * branch -a*": allow
+    "git -C * branch -v*": allow
+    "git -C * remote -v*": allow
+    "git -C * config --get*": allow
+    "git -C * stash list*": allow
+    "git -C * worktree list*": allow
+    "echo *": allow
+    "printf *": allow
+    "file *": allow
+    "stat *": allow
+    "readlink *": allow
+    "realpath *": allow
+    "du *": allow
+    "diff *": allow
+    "cmp *": allow
+    "shasum *": allow
+    "md5 *": allow
+    "od *": allow
+    "sed -n *": allow
+    "tree *": allow
+    "jq *": allow
+    "* >*": deny
+    "* > *": deny
+    "*>>*": deny
+    "*2> *": deny
+    "*1> *": deny
+    "*&>*": deny
+    "*>& *": deny
+    "*--output*": deny
+    "*--pre*": deny
+    "sort -o*": deny
+    "sort --output*": deny
+    "tree -o*": deny
+    "* -delete*": deny
+    "* -exec*": deny
+    "* -execdir*": deny
+    "* -ok*": deny
+    "* -okdir*": deny
+    "* -fprint*": deny
+    "* -fls*": deny
+    "* -fprintf*": deny
+    "sed -n *w *": deny
     "*SESSIONCONTINUANCE*": deny
     "*directive.md*": deny
   task:

@@ -199,7 +199,7 @@ You hold `task: deepseek-gather` and `deepseek-poller`, and nothing else. They v
 
 **INFO.md — VOLATILE HARD-WON KNOWLEDGE (SOLE WRITER) [HARD]**
 
-INFO.md is the durable home for the `FINDING:` knowledge that implement and gather children earn and the orchestrator filters. A report is per-task; INFO.md is the reusable prior knowledge a future delegate reads before it touches the same surface. **It is volatile by design** — a cache of verified knowledge, not a ledger. An entry that outlives its usefulness is a defect. You are its **sole writer** — no other tier may write it.
+INFO.md is the local home for the `FINDING:` knowledge that implement and gather children earn and the orchestrator filters. A report is per-task; INFO.md is the reusable prior knowledge a future delegate reads before it touches the same surface. **It is volatile by design** — a cache of verified knowledge, not a ledger, and local devops tooling: it is gitignored and never staged or committed. An entry that outlives its usefulness is a defect. You are its **sole writer** — no other tier may write it.
 
 **Placement — the highest level of the tree [HARD]:**
 
@@ -208,7 +208,7 @@ INFO.md is the durable home for the `FINDING:` knowledge that implement and gath
 - A finding that touches several units (`control/` and `grader/`) is **duplicated verbatim into every touched unit's INFO.md**. That is deliberate: a delegate reads only its own unit's file and must not miss it. Name every mirror in the entry.
 - A finding about root-level files goes in `<project>/INFO.md`.
 - In a multi-repo workspace, each top-level repo is a unit; a non-repo top-level directory is a unit too.
-- Never write an INFO.md under `dev/` — that tree is loop state and may be gitignored. INFO.md is committed knowledge.
+- Never write an INFO.md under `dev/` — that tree is loop state. INFO.md is local devops tooling; never stage or commit it. The plugin adds a managed `INFO.md` exclude to each repo's `.git/info/exclude`; the reports and continuance are the durable store.
 
 **Entry format — one entry per fact:**
 

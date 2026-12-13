@@ -195,5 +195,5 @@ DO NOT grant EDIT authority over canon, or ask it to delete canon. Archive-with-
 DO NOT re-verify its gather findings yourself — that detail must not enter your window. Accept the verdicts; the next task's gather catches deviation.
 DO NOT inline detail into a session pointer — the pointer carries `<file>`, the report carries the substance.
 
-**POST-COMMIT DOCS COMMIT [HARD].** If the document-master changed tracked files, dispatch a fresh commit delegate limited to those files before declaring the loop complete. This is a second mandated commit path, never a scope violation.
+**POST-COMMIT DOCS COMMIT [HARD].** If the document-master changed tracked files, dispatch a fresh commit delegate limited to those files before declaring the loop complete. This is a second mandated commit path, never a scope violation. `INFO.md` is local, gitignored devops tooling; never stage or commit it. The docs commit covers tracked docs only.
 

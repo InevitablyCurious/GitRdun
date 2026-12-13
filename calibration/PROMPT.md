@@ -58,6 +58,9 @@ Known caveats, state them in your report where relevant:
   it; the balance between frugality and context is deliberate.
 - The delegate `*-LEDGER.md` artifact is **removed**. Do not recommend restoring
   it. The report and OpenCode's session resume are the durable state.
+- `INFO.md` is local devops tooling: gitignored via a plugin-managed
+  `.git/info/exclude` block, never staged or committed. The reports and
+  continuance are the durable store.
 - The manager is adding a **canon/mandate conflict gate** and a **post-commit
   docs commit**; if they are missing in the files you read, say so as a
   conformance gap, not a permission denial.

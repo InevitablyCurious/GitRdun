@@ -6,6 +6,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   DEV,
+  ensureInfoExclude,
   exists,
   paths,
   readStatus,
@@ -210,6 +211,18 @@ export default Plugin.define({
       }
     }
     if (!qualifies) return
+
+    /* -------------------------------------------------- INFO.md exclude */
+    // INFO.md is local devops tooling; never stage it. The block is per-clone
+    // (.git/info/exclude), so the tracked .gitignore is untouched. Cover the
+    // root when it is a repo and every git unit in a multi-repo workspace.
+    try {
+      const scan = await scanUnits(root)
+      const gitDirs = scan.rootIsRepo ? [root] : scan.units.map((unit) => unit.dir)
+      for (const dir of gitDirs) await ensureInfoExclude(dir)
+    } catch (err) {
+      console.error(`[openhelper] INFO.md exclude failed: ${err instanceof Error ? err.message : err}`)
+    }
 
     /* ---------------------------------------------------------- bootstrap */
 

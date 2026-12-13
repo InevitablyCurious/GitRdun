@@ -61,9 +61,11 @@ dev/
 ```
 
 `INFO.md` lives outside `dev/`, at the project root and at each top-level unit
-root; the document-master owns it. It works in a single-repo project and in a
-multi-repo workspace. It never overwrites anything: if `dev/` already exists, it
-only adds what is missing.
+root; the document-master owns it. It is local devops tooling: the plugin adds a
+managed `INFO.md` exclude to each repo's `.git/info/exclude`, so it is never
+staged or committed. It works in a single-repo project and in a multi-repo
+workspace. It never overwrites anything: if `dev/` already exists, it only adds
+what is missing.
 
 ---
 
@@ -204,7 +206,7 @@ suggestions.
 | `dev/SESSIONCONTINUANCE.md` | document-master | orchestrator read **and** edit denied; implement/gather/poller denied; manager read-only |
 | `dev/directive.md` | the operator | every agent read-only; no agent writes |
 | `dev/DECISIONS.md` | orchestrator | document-master proposes, never writes; implement denied |
-| `INFO.md` at each top-level unit root | document-master | orchestrator / implement / gather read-only, in full |
+| `INFO.md` at each top-level unit root | document-master | orchestrator / implement / gather read-only, in full; **never staged** |
 | `AGENTS.md` | nobody — it is canon | read-only; escalation if it is wrong |
 | source tree | implement | orchestrator, gather, poller denied; doc-master docs-only |
 | git commit | a fresh orchestrator, through implement | manager decides, never executes |
@@ -523,12 +525,14 @@ writes it to `INFO.md` at the **root of every top-level unit** the finding
 touches — `OpenDyno/control/INFO.md` for something about `control/`, and the
 same entry duplicated verbatim into `OpenDyno/grader/INFO.md` when the finding
 spans both. Root-level findings go in the project-root `INFO.md`. Nothing is
-written below a unit root, and `dev/` never holds an `INFO.md`.
+written below a unit root, and `dev/` never holds an `INFO.md`. `INFO.md` is
+gitignored by the plugin and never staged or committed.
 
 Every entry is one fact: category, what, what it cost to learn, `file:line`
 evidence, the one-line reuse, its mirrors, its source report, and the date it was
-last verified. `INFO.md` is volatile — a cache of verified knowledge, not a
-ledger. The document-master updates or prunes it on every loop-end pass:
+last verified. `INFO.md` is local devops tooling — a volatile cache, gitignored
+by the plugin and never staged or committed. The reports and continuance are the
+durable store. The document-master updates or prunes it on every loop-end pass:
 corrections outrank new entries, stale or irrelevant entries are removed (and
 every removal is recorded), and every mirror is rewritten in the same pass.
 
@@ -604,6 +608,7 @@ fresh context reads first.
 |---|---|
 | The planner never changes anything | default-deny permissions; implement is the only writer of source |
 | One artifact, one writer | ownership rules plus read/edit denies per tier |
+| `INFO.md` never enters git | plugin-managed `.git/info/exclude` per clone |
 | Verification happens once | implement is the sole executor; orchestrator consumes, never re-runs |
 | No silent drift | every forward pass re-checks its assumptions; `DEVIATED` stops the line |
 | No half-information | gather inventory, falsifiers, seven-sweep negatives, coverage ledger |

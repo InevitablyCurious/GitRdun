@@ -72,6 +72,7 @@ export function exists(p: string): Promise<boolean>
 export function loudError(err: unknown, phase: string, system: string): string
 export function writeAtomic(target: string, content: string): Promise<void>
 export function writeIfAbsent(target: string, content: string): Promise<void>
+export function ensureInfoExclude(gitDir: string): Promise<boolean>
 export const execFileAsync: (
   file: string,
   args: string[],

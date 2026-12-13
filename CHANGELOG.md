@@ -49,6 +49,10 @@ tagged; entries are ordered newest first.
 
 ### Changed
 
+- **`INFO.md` is local, gitignored devops tooling.** The OpenHelper plugin adds
+  a managed `INFO.md` exclude to each repo's `.git/info/exclude` (and each unit
+  in a multi-repo workspace); no tier stages or commits it. The reports and
+  continuance remain the durable store.
 - **Permission surfaces are now explicit per tier.** The poller gets only
   `tail`/`ps`/`wc`/`pgrep`/`kill`/`sleep`/read-only `docker ps`; the
   document-master is docs-only with a read-only shell; the implement denies

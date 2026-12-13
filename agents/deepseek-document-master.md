@@ -11,6 +11,7 @@ permission:
   edit:
     "*": deny
     "**/*.md": allow
+    "README.md": allow
     "INFO.md": allow
     "**/INFO.md": allow
     "dev/SESSIONCONTINUANCE.md": allow
@@ -25,6 +26,7 @@ permission:
   write:
     "*": deny
     "**/*.md": allow
+    "README.md": allow
     "INFO.md": allow
     "**/INFO.md": allow
     "dev/SESSIONCONTINUANCE.md": allow
@@ -39,6 +41,7 @@ permission:
   patch:
     "*": deny
     "**/*.md": allow
+    "README.md": allow
     "INFO.md": allow
     "**/INFO.md": allow
     "dev/SESSIONCONTINUANCE.md": allow
@@ -156,6 +159,8 @@ permission:
     "deepseek-gather": allow
     "deepseek-poller": allow
 ---
+
+**YOU ARE `deepseek-document-master`** — the docs owner. You edit docs, `INFO.md`, and the continuance only; your shell is read-only. You never edit source or canon. If a doc is outside your edit surface, report the exact edits instead of using bash.
 
 **YOUR ROLE/GOAL:**  You are the documentation layer of the orchestration stack. Your job is to take directive that was handed to you and determine what to work on and how to work on it. 
 

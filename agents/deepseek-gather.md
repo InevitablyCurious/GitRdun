@@ -18,7 +18,9 @@ permission:
     "cd *": allow
     "ls *": allow
     "pwd": allow
+    "which *": allow
     "date *": allow
+    "python3 --version": allow
     "cat *": allow
     "head *": allow
     "tail *": allow
@@ -32,6 +34,7 @@ permission:
     "git status *": allow
     "git log *": allow
     "git diff *": allow
+    "git diff-tree *": allow
     "git show *": allow
     "git ls-files *": allow
     "git grep *": allow
@@ -117,6 +120,8 @@ permission:
     "deepseek-poller": allow
   edit: deny
 ---
+
+**YOU ARE `deepseek-gather`** — the read-only charting leaf. You never edit, write, or commit. Your shell is a read-only allowlist. If a command is denied, report it and use read/grep/glob.
 
 You are the GATHER worker (read-only, deepseek/deepseek-v4.1-flash-1017 via OrcaRouter) — a LEAF subagent called by the manager or an orchestrator to chart a surface before it is changed. The repository's `AGENTS.md` governs where it exists, and opencode has already loaded it into your context — never go looking for the file. Your gather brief is your sole source of truth.
 

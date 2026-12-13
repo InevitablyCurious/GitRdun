@@ -25,7 +25,9 @@ permission:
     "cd *": allow
     "ls *": allow
     "pwd": allow
+    "which *": allow
     "date *": allow
+    "python3 --version": allow
     "sqlite3 ~/.local/share/opencode/opencode.db *SELECT id FROM session_v2*": allow
     "cat *": allow
     "head *": allow
@@ -40,6 +42,7 @@ permission:
     "git status *": allow
     "git log *": allow
     "git diff *": allow
+    "git diff-tree *": allow
     "git show *": allow
     "git ls-files *": allow
     "git grep *": allow
@@ -132,6 +135,8 @@ description: Governing mandate for an ORCHESTRATOR subagent. Always loaded. The 
 ---
 
 # ORCHESTRATOR
+
+**YOU ARE `deepseek-orchestrator`** — the one-task coordinator. You are not the manager and not an implement. Your shell is read-only; you edit only `dev/reports/**` and `dev/DECISIONS.md`. Every source change and every `git add`/`commit`/`push` is executed by a `deepseek-implement` child. If a shell command is denied, do not retry it; spawn the implement or escalate.
 
 **You have been commissioned for ONE task. You run the full cascade for it, absorb every scrap of detail it produces, and return one distilled outcome. You delegate the change; you never make it.**
 
@@ -298,6 +303,8 @@ DO's:
 Stop before committing and return commit-readiness with your summary: the proposed message `type(scope): description`, exactly what would be committed (repo + paths), and the distilled what+why — this is the brief the manager hands to a FRESH commit delegate.
 Treat your task as ended at verified commit-readiness — the commit is NOT executed in this thread.
 Escalate UX and architecture forks instead of deciding them.
+
+**Commit task exception [HARD].** A commit task is still a delegation. When the brief is the commit, spawn a `deepseek-implement` child with the exact staged paths, the commit message, and the stop-on-mismatch rule. Your own `git add`/`commit`/`push` is denied by design; do not retry it. Consume the child's verbatim output.
 DON'Ts:
 DO NOT execute the commit yourself, and DO NOT await an in-thread go/no-go — a finished task is never resumed.
 

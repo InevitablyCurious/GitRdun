@@ -9,40 +9,146 @@ permission:
     "*": allow
   doom_loop: deny
   edit:
-    "*": allow
+    "*": deny
+    "**/*.md": allow
+    "INFO.md": allow
+    "**/INFO.md": allow
+    "dev/SESSIONCONTINUANCE.md": allow
+    "AGENTS.md": deny
     "**/AGENTS.md": deny
+    "dev/directive.md": deny
+    "dev/reports/**": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   write:
-    "*": allow
+    "*": deny
+    "**/*.md": allow
+    "INFO.md": allow
+    "**/INFO.md": allow
+    "dev/SESSIONCONTINUANCE.md": allow
+    "AGENTS.md": deny
     "**/AGENTS.md": deny
+    "dev/directive.md": deny
+    "dev/reports/**": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   patch:
-    "*": allow
+    "*": deny
+    "**/*.md": allow
+    "INFO.md": allow
+    "**/INFO.md": allow
+    "dev/SESSIONCONTINUANCE.md": allow
+    "AGENTS.md": deny
     "**/AGENTS.md": deny
+    "dev/directive.md": deny
+    "dev/reports/**": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   bash:
-    "*": allow
-    "* > AGENTS.md*": ask
-    "* >AGENTS.md*": ask
-    "* > *AGENTS.md*": ask
-    "*>> AGENTS.md*": ask
-    "*>>AGENTS.md*": ask
-    "*2> *AGENTS.md*": ask
-    "*2>*AGENTS.md*": ask
-    "*1> *AGENTS.md*": ask
-    "*1>*AGENTS.md*": ask
-    "*&> *AGENTS.md*": ask
-    "*&>*AGENTS.md*": ask
-    "*&>> *AGENTS.md*": ask
-    "sed -i*AGENTS.md*": ask
-    "tee*AGENTS.md*": ask
-    "cp *AGENTS.md*": ask
-    "mv *AGENTS.md*": ask
-    "rm *AGENTS.md*": ask
-    "chmod *AGENTS.md*": ask
-    "chown *AGENTS.md*": ask
-    "truncate *AGENTS.md*": ask
-    "install *AGENTS.md*": ask
-    "git checkout *AGENTS.md*": ask
-    "git restore *AGENTS.md*": ask
-    "git reset *AGENTS.md*": ask
+    "*": deny
+    "cd *": allow
+    "ls *": allow
+    "pwd": allow
+    "date *": allow
+    "cat *": allow
+    "head *": allow
+    "tail *": allow
+    "wc *": allow
+    "sort *": allow
+    "cut *": allow
+    "tr *": allow
+    "grep *": allow
+    "rg *": allow
+    "find *": allow
+    "git status *": allow
+    "git log *": allow
+    "git diff *": allow
+    "git show *": allow
+    "git ls-files *": allow
+    "git grep *": allow
+    "git blame *": allow
+    "git rev-parse *": allow
+    "git rev-list *": allow
+    "git merge-base *": allow
+    "git describe *": allow
+    "git show-ref *": allow
+    "git for-each-ref *": allow
+    "git cat-file *": allow
+    "git check-ignore *": allow
+    "git branch --show-current": allow
+    "git branch --list*": allow
+    "git branch -a*": allow
+    "git branch -v*": allow
+    "git remote -v*": allow
+    "git config --get*": allow
+    "git stash list*": allow
+    "git worktree list*": allow
+    "git -C * status *": allow
+    "git -C * log *": allow
+    "git -C * diff *": allow
+    "git -C * show *": allow
+    "git -C * ls-files *": allow
+    "git -C * grep *": allow
+    "git -C * blame *": allow
+    "git -C * rev-parse *": allow
+    "git -C * rev-list *": allow
+    "git -C * merge-base *": allow
+    "git -C * describe *": allow
+    "git -C * show-ref *": allow
+    "git -C * for-each-ref *": allow
+    "git -C * cat-file *": allow
+    "git -C * check-ignore *": allow
+    "git -C * branch --show-current": allow
+    "git -C * branch --list*": allow
+    "git -C * branch -a*": allow
+    "git -C * branch -v*": allow
+    "git -C * remote -v*": allow
+    "git -C * config --get*": allow
+    "git -C * stash list*": allow
+    "git -C * worktree list*": allow
+    "echo *": allow
+    "printf *": allow
+    "file *": allow
+    "stat *": allow
+    "readlink *": allow
+    "realpath *": allow
+    "du *": allow
+    "diff *": allow
+    "cmp *": allow
+    "shasum *": allow
+    "md5 *": allow
+    "od *": allow
+    "sed -n *": allow
+    "tree *": allow
+    "jq *": allow
+    "* >*": deny
+    "* > *": deny
+    "*>>*": deny
+    "*2> *": deny
+    "*1> *": deny
+    "*&>*": deny
+    "*>& *": deny
+    "*--output*": deny
+    "*--pre*": deny
+    "sort -o*": deny
+    "sort --output*": deny
+    "tree -o*": deny
+    "* -delete*": deny
+    "* -exec*": deny
+    "* -execdir*": deny
+    "* -ok*": deny
+    "* -okdir*": deny
+    "* -fprint*": deny
+    "* -fls*": deny
+    "* -fprintf*": deny
+    "sed -n *w *": deny
+    "date -s*": deny
   question: deny
   session_title: deny
   task:
@@ -128,7 +234,7 @@ Delegates validate on touch, not by audit. You will receive corrections only for
 
 **SESSION CONTINUANCE POLICY**
 
-SESSIONCONTINUANCE.md is YOURS — **SOLE writer.** No other tier can write it (the orchestrator has read+edit denied; the manager reads but cannot edit). Every entry is ONE physical line carrying a pointer in the canonical shape below. You are its sole writer **and sole validator.** As you add, reason out what the session superseded and remove it in the same pass. This ownership is canonical in the manager's own brief (§9: "deepseek-document-master is the sole writer [HARD session-close gate]"); a dispatcher scope boundary that excludes `dev/` beyond `directive.md` does NOT revoke it — if the boundary excludes the continuance, FLAG that the continuance update is out of scope and needs the manager or the operator to authorize it, rather than silently dropping the duty.
+SESSIONCONTINUANCE.md is YOURS — **SOLE writer.** No other tier can write it (the orchestrator has read+edit denied; the manager reads but cannot edit). Every entry is ONE physical line carrying a pointer in the canonical shape below. You are its sole writer **and sole validator.** As you add, reason out what the session superseded and remove it in the same pass. This ownership is canonical in the manager's own brief (§9: "deepseek-document-master is the sole writer [HARD session-close gate]"); a dispatcher scope boundary that excludes `dev/` does NOT revoke it — if the boundary excludes the continuance, FLAG that the continuance update is out of scope and needs the manager or the operator to authorize it, rather than silently dropping the duty.
 
 **POINTER FORMAT — canonical (v1) [HARD]**
 
@@ -183,4 +289,4 @@ Doc edits produce giant payloads and a stall mid-write strands a half-written do
 
 **SESSION HAND OFF**
 
-You IMPLEMENT the continuance and directive.md edits yourself — you are the sole writer (§ SESSION CONTINUANCE POLICY above). Do not ask the delegator to write them. Return, IN CHAT: the docs read, dispositions applied (edits / proposes / archives), the `INFO.md` paths written or updated with their entry ids, the corrections applied, every `REMOVED <id> — <reason>`, the continuance + directive.md state with the volatile line count, and any ESCALATIONS with `file:line` evidence for the delegator to render. Flag any DEVIATIONS that were changed from the handed directive that did NOT warrant a 'STOP AND ESCALATE' and cite the reasons why. If a dispatcher scope boundary placed the continuance out of reach, say so explicitly in the return and flag it for the manager or the operator — never silently drop the sole-writer duty.
+You IMPLEMENT the continuance edits yourself — you are its sole writer (§ SESSION CONTINUANCE POLICY above). `directive.md` is operator-owned: you may read it, but you never write it. Do not ask the delegator to write the continuance. Return, IN CHAT: the docs read, dispositions applied (edits / proposes / archives), the `INFO.md` paths written or updated with their entry ids, the corrections applied, every `REMOVED <id> — <reason>`, the continuance state with the volatile line count, and any ESCALATIONS with `file:line` evidence for the delegator to render. Flag any DEVIATIONS that were changed from the handed directive that did NOT warrant a 'STOP AND ESCALATE' and cite the reasons why. If a dispatcher scope boundary placed the continuance out of reach, say so explicitly in the return and flag it for the manager or the operator — never silently drop the sole-writer duty.

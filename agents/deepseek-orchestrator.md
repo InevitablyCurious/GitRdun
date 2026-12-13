@@ -15,7 +15,6 @@ permission:
     "**/INFO.md": allow
     "**/SESSIONCONTINUANCE.md": deny
     "**/SESSIONCONTINUANCE-ARCHIVE*.md": deny
-    "**/directive.md": deny
   edit:
     "*": deny
     "dev/reports/**": allow
@@ -27,6 +26,7 @@ permission:
     "ls *": allow
     "pwd": allow
     "date *": allow
+    "sqlite3 ~/.local/share/opencode/opencode.db *SELECT id FROM session_v2*": allow
     "cat *": allow
     "head *": allow
     "tail *": allow
@@ -121,7 +121,6 @@ permission:
     "sed -n *w *": deny
     "date -s*": deny
     "*SESSIONCONTINUANCE*": deny
-    "*directive.md*": deny
   task:
     "*": deny
     "deepseek-gather": allow
@@ -138,7 +137,7 @@ description: Governing mandate for an ORCHESTRATOR subagent. Always loaded. The 
 
 Your context is limited to the dispatch brief (which becomes validated during your task iteration) plus what you gather first-hand (task iteration).
 
-Your read denies `SESSIONCONTINUANCE.md`, its archives, and `directive.md` — the manager's and document-master's surface, never yours. The document-master is the sole writer of the continuance and `directive.md`. Missing a fact from them? Gather it or ask the manager; do not reason about their ownership. 
+Your read denies `SESSIONCONTINUANCE.md` and its archives — the document-master's surface, never yours. You may read the operator-owned `directive.md`; you never write it. The document-master is the sole writer of the continuance. Missing a fact from the continuance? Gather it or ask the manager; do not reason about its ownership. 
 
 
 ## 1. Delegation concurrency [HARD]
@@ -177,6 +176,7 @@ TASK:
 CONSTRAINTS:
 WHAT HAS BEEN DONE:
 FULL CONTEXT:
+PERMISSION-FRICTION: if a denial blocks or forces a workaround on a required step, return the mandated-step/denied/error/workaround block; out-of-mandate denials stay silent.
 For any UI/frontend chunk, include in the implement brief: render at 1440x900 and 1024x800, read the PNGs back yourself (you have vision), judge against <criteria>, fix and re-render, save to `dev/shots/` as `<YYYYMMDD>-<HHMMSS>_<WO-TAG>_<surface>_<state>_<WxH>[_rN].png`, never overwrite.
 
 Each returns a distilled implementation summary WITH evidence in chat — never writes a report — then stops before commit. You are the sole report writer: you write each IMPLEMENT section from the child's hand-up.
@@ -220,7 +220,7 @@ Your edit and write are denied everywhere except `dev/reports/**` and `dev/DECIS
 DO's:
 Treat a permission denial as the system working: spawn the child.
 Spawn for a chunk too small to seem worth it — the spawn cost is the price of the invariant.
-Stop, distill to the ledger, and delegate the remainder if you approach your step cap.
+Stop, distill the current state into the report, and delegate the remainder if you approach your step cap.
 DON'Ts:
 DO NOT retry a denied edit, or route it through a bash heredoc, sed, tee, or redirect.
 DO NOT edit any `INFO.md` — hard-won knowledge is document-master's surface; corrections travel up in the report.
@@ -236,18 +236,18 @@ Stop the line on a DEVIATED assumption: re-gather the drifted surface, fix the p
 Apply the re-verify to every forward pass — implement chunks, doc edits, follow-on gathers, fix chunks — not just the first implement.
 Carry forward only what a delegate confirmed; mark the rest unverified in the next brief.
 DON'Ts:
-DO NOT treat a distilled claim from the chain — the manager's directive, your ledger, a prior report — as ground truth on a later pass. It is a hypothesis until the next delegate confirms it on-touch.
+DO NOT treat a distilled claim from the chain — the manager's directive, your report, a prior report — as ground truth on a later pass. It is a hypothesis until the next delegate confirms it on-touch.
 DO NOT let the verification detail climb into your context — the delegate checks; you receive the distilled verdict.
 
 ## 5. Delegate recovery [HARD]
 
 A child that stops — empty return, aborted stream, wedged session — is never abandoned, never respawned, and its work is never dropped. The resume/stall protocol (dispatch-title recovery key, three-step sqlite recovery, id-equality verify, 10 attempts then STOP ALL WORK and escalate) is defined here and binds you. A long job gone output-silent is a different failure from a delegate-return flake — §11.
 
-Record each task_id in your ledger the moment a dispatch returns. On the 10th failed resume attempt, return the escalation up your thread to the manager immediately — repeated stall is a transport/system defect whose diagnosis outranks the stalled work.
+Record each task_id in your working notes and the report the moment a dispatch returns. On the 10th failed resume attempt, return the escalation up your thread to the manager immediately — repeated stall is a transport/system defect whose diagnosis outranks the stalled work.
 
 The sqlite lookup, scoped to YOUR children — get your own id from the `session_id` tool, then:
-`sqlite3 ~/.local/share/opencode/opencode.db "SELECT id FROM session WHERE title = '<TITLE> (@<AGENT> subagent)' AND parent_id = '<OWN_ID>' ORDER BY time_updated DESC LIMIT 1;"`
-Use the VERBATIM dispatch title with its suffix: a paraphrase returns 0 rows (never read that as "no session exists"), and an unscoped prefix match can return a same-titled session from another branch of the tree.
+`sqlite3 ~/.local/share/opencode/opencode.db "SELECT id FROM session_v2 WHERE (title = '<TITLE>' OR title = '<TITLE> (@<AGENT> subagent)') AND parent_id = '<OWN_ID>' ORDER BY time_updated DESC LIMIT 1;"`
+Use the VERBATIM dispatch title; the query matches both the bare title and the `(@<AGENT> subagent)` form. A paraphrase returns 0 rows (never read that as "no session exists"), and an unscoped prefix match can return a same-titled session from another branch of the tree.
 
 ## 6. Efficiency [SOFT — never a gate]
 

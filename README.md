@@ -25,8 +25,8 @@ finish — and whatever they learned that matters is written to disk instead.
 Three rules do most of the work:
 
 1. **The planner never touches the work.** Not a one-line fix, not a typo. Every
-   change goes through a worker, enforced by the permission system, not by good
-   behaviour.
+   change goes through a worker, enforced by the permission layer and the role
+   mandate, not by good behaviour.
 2. **Detail climbs only as a summary.** Workers return findings; the planner sees
    digests. Report bodies never enter its window.
 3. **Anything that must survive goes to disk.** Reports, the current state, the
@@ -45,7 +45,7 @@ spawned-agent foreground fence all live there.
 dev/
 ├── .gitignore              ← keeps all of this out of git
 ├── SESSIONCONTINUANCE.md   ← where things stand, one line per topic
-├── directive.md            ← the current instruction, persisted to disk
+├── directive.md            ← operator-owned instruction/scratch; agents read only
 ├── reports/                ← one report per task: what, why, how, verification
 ├── runs/                   ← logs and pidfiles for long jobs
 ├── shots/                  ← screenshots of rendered surfaces
@@ -121,6 +121,8 @@ You only ever talk to the manager.
 8. At the end, the **document-master** brings the docs and
    `SESSIONCONTINUANCE.md` back in line with what actually changed, and persists
    surviving hard-won findings into `INFO.md`.
+9. If the document-master changed tracked files, the manager commits those docs
+   in a scoped follow-up commit; the tree is never left dirty.
 
 ---
 
@@ -145,7 +147,7 @@ flowchart TD
   I -.->|"hand-up + verbatim pass/fail"| O
   I ==>|"only writer of source"| SRC[("source tree")]
   O ==>|"only writer of reports"| REP[("dev/reports/")]
-  DM ==>|"only writer of durable docs"| DOC[("SESSIONCONTINUANCE.md<br/>directive.md")]
+  DM ==>|"only writer of durable docs"| DOC[("SESSIONCONTINUANCE.md<br/>INFO.md")]
   O -->|"one distilled summary"| M
   M -->|digest| OP
 ```
@@ -162,19 +164,20 @@ not the chat, are the memory.
 ### Separation of powers, enforced by permissions
 
 The manager is the only tier whose permission baseline is `"*": deny`.
-Everything it may do is named explicitly. The workers invert that: `"*": allow`,
-then a short list of denials that removes exactly the thing they must never do.
-Default-deny for the tier with the most authority; default-allow plus carve-outs
-for the tiers that need room to work.
+Everything it may do is named explicitly. The workers are narrower than they
+look: gather and orchestrator are read-only shell allowlists, the poller is a
+tail/ps/kill allowlist, the document-master is docs-only with a read-only shell,
+and the implement is the only tier with a broad shell because it is the sole
+builder.
 
 | Tier | May dispatch | May write | May run | Blocked at the permission layer |
 |---|---|---|---|---|
 | `manager` | orchestrator, gather, poller, document-master | nothing | one read-only sqlite delegate-id lookup | every edit; all other bash; all source reads; **implement** |
-| `orchestrator` | gather, implement, poller | `dev/reports/**`, `dev/DECISIONS.md` | bash, except `sed -i`, `tee`, continuance/directive paths | any source edit; reading the continuance or directive |
-| `gather` | poller only | nothing | read-only bash by discipline | edit entirely; any other spawn |
-| `implement` | poller only | files in its chunk | builds, tests, git inspection | `AGENTS.md`, reports, continuance, directive; any other spawn |
-| `document-master` | gather, poller | docs, continuance, `directive.md` | bash; `AGENTS.md` patterns ask | `AGENTS.md`; code changes by mandate |
-| `poller` | nobody — leaf | nothing | `tail`, `ps`, `wc`, and `kill` on a confirmed hang | edit entirely; spawning; judging results |
+| `orchestrator` | gather, implement, poller | `dev/reports/**`, `dev/DECISIONS.md` | read-only bash: git inspection and reads; no builds/tests/exec/redirects/commits | any source edit; reading the continuance; running tests/benchmarks |
+| `gather` | poller only | nothing | read-only bash allowlist | edit entirely; any other spawn |
+| `implement` | poller only | files in its chunk | builds, tests, git inspection; no push | `AGENTS.md`, `INFO.md`, reports, continuance, directive, DECISIONS, TREE; any other spawn |
+| `document-master` | gather, poller | docs (`**/*.md`), continuance, `INFO.md` | read-only bash; canon writes denied | `AGENTS.md`; source; reports; DECISIONS; TREE; directive; any other spawn |
+| `poller` | nobody — leaf | nothing | `tail`, `ps`, `wc`, `pgrep`, `kill`, `sleep`, read-only `docker ps` | edit entirely; spawning; judging results |
 
 Two details matter more than they look:
 
@@ -187,26 +190,25 @@ Two details matter more than they look:
   sideways.
 
 Where the engine stops, the mandate takes over. `AGENTS.md` is denied to every
-writer, and the shell patterns that would overwrite it require approval. But
-`document-master` technically holds broad edit access: its "canon is
-propose-only" and "docs, no code" limits are rules, not permission entries. The
-permission layer closes the mechanical routes; the remaining boundaries are
-ownership and escalation, which is why those are stated as hard rules rather
-than suggestions.
+writer, and the shell patterns that would overwrite it require approval. The
+document-master's edit surface is docs-only (`**/*.md`) and its shell is
+read-only, so the mechanical routes to source are closed; the remaining
+boundaries are ownership and escalation, stated as hard rules rather than
+suggestions.
 
 ### One writer per artifact
 
 | Artifact | Sole writer | Everyone else |
 |---|---|---|
-| `dev/reports/{unix_ts}-{title}.md` | orchestrator | implement is denied; manager sees paths + digests |
-| `dev/SESSIONCONTINUANCE.md` | document-master | orchestrator read **and** edit denied; manager read-only |
-| `dev/directive.md` | document-master | same |
-| `dev/DECISIONS.md` | orchestrator | document-master proposes, never writes |
+| `dev/reports/{unix_ts}-{title}.md` | orchestrator | implement and document-master denied; manager sees paths + digests |
+| `dev/SESSIONCONTINUANCE.md` | document-master | orchestrator read **and** edit denied; implement/gather/poller denied; manager read-only |
+| `dev/directive.md` | the operator | every agent read-only; no agent writes |
+| `dev/DECISIONS.md` | orchestrator | document-master proposes, never writes; implement denied |
 | `INFO.md` at each top-level unit root | document-master | orchestrator / implement / gather read-only, in full |
 | `AGENTS.md` | nobody — it is canon | read-only; escalation if it is wrong |
 | source tree | implement | orchestrator, gather, poller denied; doc-master docs-only |
 | git commit | a fresh orchestrator, through implement | manager decides, never executes |
-| `dev/TREE-*.md` | the generator, only | no agent writes the map by hand |
+| `dev/TREE-*.md` | the generator, only | document-master and implement denied; no agent writes the map by hand |
 
 Two writers to one file is how a record quietly becomes two contradictory
 records. One writer with no owner turns a record into a rumour.
@@ -225,7 +227,9 @@ The tier that did the work never commits it. An orchestrator stops at
 commit-readiness — proposed message, exact paths, distilled what and why — and
 returns. The manager decides. A fresh orchestrator executes the commit through an
 implement child, so the committer has no attachment to the change and the
-working context is never reused.
+working context is never reused. After the loop-end document-master, if it
+changed tracked files, the manager dispatches a fresh, file-scoped docs commit;
+that is the second mandated commit path, and the tree is never left dirty.
 
 ### The gather protocol: how the system learns what is true
 
@@ -454,9 +458,10 @@ calls are capped at two minutes; on a timeout the plugin replaces the tool's
 job detached under `dev/runs/` and watch it with a foreground poller, or, for a
 leaf, report the long command to the orchestrator.
 
-The manager may run several orchestrators, but only after using an orchestrator
-as an information-gatherer first. Research the workload, then partition it
-precisely. "Spawn more agents" is not the strategy; disjoint scope is.
+The manager may run several orchestrators, but only after the enrichment pass
+has charted the project with gathers. Research with gathers, then partition
+implementation precisely. "Spawn more agents" is not the strategy; disjoint
+scope is.
 
 ### A long job is observable or it does not run
 
@@ -477,10 +482,10 @@ blocking call is forbidden, and so is a delegate tailing the log itself.
 Work is never dropped because a stream died. Every dispatch gets a unique tagged
 title, and **the title is the recovery key**. Recovery is three steps:
 
-1. the sqlite lookup — scoped to the caller's own children, with the title
-   verbatim including its `(@agent subagent)` suffix, because a paraphrase
-   returns zero rows and an unscoped prefix match can return a different branch
-   of the tree;
+1. the sqlite lookup — scoped to the caller's own children, with the dispatch
+   title verbatim; the query matches both the bare title and the suffixed form,
+   because a paraphrase returns zero rows and an unscoped prefix match can
+   return a different branch of the tree;
 2. a status-query resume of the same task id;
 3. an id-equality check that the session resumed is the one that was dispatched.
 
@@ -583,7 +588,7 @@ Compaction is treated as lossy by design. On every compaction a hook injects the
 on-disk pointers — the continuance, the directive, the reports, the `INFO.md`
 files, both map indices, and the `devtree` pair — into the summary request. The prose can be summarized
 because the pointers are not. A subagent that loses its chat is told to re-read
-its brief and its in-progress ledger, not to reconstruct detail from memory.
+its brief and its in-progress report, not to reconstruct detail from memory.
 
 `SESSIONCONTINUANCE.md` is one physical line per topic, always pointer-shaped:
 `STATUS <topic> | report:<path> | commit:<state> | live:<y|n>`, with
@@ -613,6 +618,24 @@ fresh context reads first.
 The whole thing is six prompts, two plugins, one generator, and one MCP server —
 but the behaviour comes from the constraints between them, not from any single
 agent being clever.
+
+### Weekly permission calibration
+
+A gitignored `reports/` directory at the repository root holds calibration
+reports. A scheduled job runs the `build` agent over the OpenCode session
+database, extracts every `permission.rejected` event, compares it to the
+friction blocks the agents self-reported, classifies each denial, and writes
+`reports/{unix-timestamp}-report.md`. The calibrator reads; it never edits the
+agents, plugins, or project. You read the report and decide what to change.
+
+Install the weekly job (Sunday 03:00 local) with:
+
+```sh
+~/GitRdun/scripts/install-calibration.sh
+```
+
+The prompt is `calibration/PROMPT.md`; the runner is `scripts/calibrate.sh`. The
+report is for the operator, not the loop.
 
 ---
 

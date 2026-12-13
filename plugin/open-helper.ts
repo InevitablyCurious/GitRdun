@@ -97,7 +97,8 @@ const CONTINUANCE = [
   "- manager — partitions work, dispatches, decides commits",
   "- orchestrator — one per task, owns the gather→implement cascade and the reports",
   "- gather / implement / poller — leaves",
-  "- document-master — sole writer of this file, directive.md, and INFO.md",
+  "- document-master — sole writer of this file and INFO.md",
+  "- the operator — owns directive.md; every agent reads it, none writes it",
   "",
 ].join("\n")
 

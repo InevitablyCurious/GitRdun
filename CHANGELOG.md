@@ -49,6 +49,24 @@ tagged; entries are ordered newest first.
 
 ### Changed
 
+- **Permission surfaces are now explicit per tier.** The poller gets only
+  `tail`/`ps`/`wc`/`pgrep`/`kill`/`sleep`/read-only `docker ps`; the
+  document-master is docs-only with a read-only shell; the implement denies
+  `AGENTS.md`, `INFO.md`, reports, continuance, `directive.md`, `DECISIONS.md`
+  and `TREE-*` at the edit and shell layers and denies `git push`; the
+  orchestrator stays read-only. `directive.md` is operator-owned and read-only
+  to every tier.
+- **Delegate recovery is fixed.** The lookup now uses the live `session_v2`
+  table and matches both the bare dispatch title and the `(@agent subagent)`
+  form; the old `session` table has not been written since 2026-10-05.
+- **The delegate `*-LEDGER.md` artifact is removed.** Recovery relies on
+  OpenCode's session resume and the report.
+- **The manager gains three gates:** a session-start context-enrichment gate
+  (gather-first), a canon/mandate conflict gate that pauses before dispatch, and
+  a post-commit docs commit for document-master changes.
+- **Weekly permission calibration.** A gitignored `reports/` directory holds a
+  scheduled `build`-agent audit of `permission.rejected` events; see
+  `calibration/PROMPT.md` and `scripts/install-calibration.sh`.
 - The tree-map plugin is now **OpenHelper** (`plugin/open-helper.ts`, id
   `openhelper`); `install.sh` removes the old `dev-workspace.ts` symlink so an
   upgraded install loads it once.

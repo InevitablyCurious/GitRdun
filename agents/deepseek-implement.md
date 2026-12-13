@@ -12,25 +12,43 @@ permission:
     "**/INFO.md": allow
   edit:
     "*": allow
+    "AGENTS.md": deny
+    "INFO.md": deny
     "**/AGENTS.md": deny
     "**/INFO.md": deny
     "dev/reports/**": deny
     "dev/SESSIONCONTINUANCE.md": deny
     "dev/directive.md": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   write:
     "*": allow
+    "AGENTS.md": deny
+    "INFO.md": deny
     "**/AGENTS.md": deny
     "**/INFO.md": deny
     "dev/reports/**": deny
     "dev/SESSIONCONTINUANCE.md": deny
     "dev/directive.md": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   patch:
     "*": allow
+    "AGENTS.md": deny
+    "INFO.md": deny
     "**/AGENTS.md": deny
     "**/INFO.md": deny
     "dev/reports/**": deny
     "dev/SESSIONCONTINUANCE.md": deny
     "dev/directive.md": deny
+    "dev/DECISIONS.md": deny
+    "dev/TREE-FILE*.md": deny
+    "dev/TREE-MD*.md": deny
+    "dev/.tree-*": deny
   bash:
     "*": allow
     "* > AGENTS.md*": ask
@@ -57,6 +75,14 @@ permission:
     "git checkout *AGENTS.md*": ask
     "git restore *AGENTS.md*": ask
     "git reset *AGENTS.md*": ask
+    "git push *": deny
+    "*dev/DECISIONS.md*": deny
+    "*dev/TREE-FILE*": deny
+    "*dev/TREE-MD*": deny
+    "*dev/SESSIONCONTINUANCE*": deny
+    "*dev/directive.md*": deny
+    "*dev/reports/*": deny
+    "*INFO.md*": deny
   question: deny
   session_title: deny
   task:

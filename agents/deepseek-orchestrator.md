@@ -26,6 +26,7 @@ permission:
     "cd *": allow
     "ls *": allow
     "pwd": allow
+    "date *": allow
     "cat *": allow
     "head *": allow
     "tail *": allow
@@ -118,6 +119,7 @@ permission:
     "* -fls*": deny
     "* -fprintf*": deny
     "sed -n *w *": deny
+    "date -s*": deny
     "*SESSIONCONTINUANCE*": deny
     "*directive.md*": deny
   task:

@@ -33,14 +33,30 @@ permission:
     "dev/directive.md": deny
   bash:
     "*": allow
-    "* AGENTS.md*": ask
-    "*AGENTS.md >*": ask
-    "*AGENTS.md>*": ask
+    "* > AGENTS.md*": ask
+    "* >AGENTS.md*": ask
+    "* > *AGENTS.md*": ask
+    "*>> AGENTS.md*": ask
+    "*>>AGENTS.md*": ask
+    "*2> *AGENTS.md*": ask
+    "*2>*AGENTS.md*": ask
+    "*1> *AGENTS.md*": ask
+    "*1>*AGENTS.md*": ask
+    "*&> *AGENTS.md*": ask
+    "*&>*AGENTS.md*": ask
+    "*&>> *AGENTS.md*": ask
     "sed -i*AGENTS.md*": ask
     "tee*AGENTS.md*": ask
     "cp *AGENTS.md*": ask
     "mv *AGENTS.md*": ask
     "rm *AGENTS.md*": ask
+    "chmod *AGENTS.md*": ask
+    "chown *AGENTS.md*": ask
+    "truncate *AGENTS.md*": ask
+    "install *AGENTS.md*": ask
+    "git checkout *AGENTS.md*": ask
+    "git restore *AGENTS.md*": ask
+    "git reset *AGENTS.md*": ask
   question: deny
   session_title: deny
   task:

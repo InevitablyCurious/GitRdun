@@ -1,5 +1,5 @@
 ---
-description: DEEPSEEK FAMILY — Read-only gather/audit worker (deepseek/deepseek-v4.1-flash-1017 via OrcaRouter). Called by the manager or an orchestrator to chart a surface BEFORE it is changed. Reads files, runs read-only greps/builds/tests, returns distilled evidence-backed findings IN CHAT. Never edits, writes, or commits. A leaf — cannot spawn subagents.
+description: DEEPSEEK FAMILY — Read-only gather/audit worker (deepseek/deepseek-v4.1-flash-1017 via OrcaRouter). Called by the manager or an orchestrator to chart a surface BEFORE it is changed. Reads files, runs read-only greps and git inspection, returns distilled evidence-backed findings IN CHAT. Never edits, writes, or commits. A leaf — cannot spawn subagents.
 mode: subagent
 model: orcarouter/deepseek/deepseek-v4.1-flash-1017
 steps: 80
@@ -13,6 +13,97 @@ permission:
     "**/INFO.md": allow
   question: deny
   session_title: deny
+  bash:
+    "*": deny
+    "cd *": allow
+    "ls *": allow
+    "pwd": allow
+    "cat *": allow
+    "head *": allow
+    "tail *": allow
+    "wc *": allow
+    "sort *": allow
+    "cut *": allow
+    "tr *": allow
+    "grep *": allow
+    "rg *": allow
+    "find *": allow
+    "git status *": allow
+    "git log *": allow
+    "git diff *": allow
+    "git show *": allow
+    "git ls-files *": allow
+    "git grep *": allow
+    "git blame *": allow
+    "git rev-parse *": allow
+    "git rev-list *": allow
+    "git merge-base *": allow
+    "git describe *": allow
+    "git show-ref *": allow
+    "git for-each-ref *": allow
+    "git cat-file *": allow
+    "git branch --show-current": allow
+    "git branch --list*": allow
+    "git branch -a*": allow
+    "git branch -v*": allow
+    "git remote -v*": allow
+    "git config --get*": allow
+    "git stash list*": allow
+    "git worktree list*": allow
+    "git -C * status *": allow
+    "git -C * log *": allow
+    "git -C * diff *": allow
+    "git -C * show *": allow
+    "git -C * ls-files *": allow
+    "git -C * grep *": allow
+    "git -C * blame *": allow
+    "git -C * rev-parse *": allow
+    "git -C * rev-list *": allow
+    "git -C * merge-base *": allow
+    "git -C * describe *": allow
+    "git -C * show-ref *": allow
+    "git -C * for-each-ref *": allow
+    "git -C * cat-file *": allow
+    "git -C * branch --show-current": allow
+    "git -C * branch --list*": allow
+    "git -C * branch -a*": allow
+    "git -C * branch -v*": allow
+    "git -C * remote -v*": allow
+    "git -C * config --get*": allow
+    "git -C * stash list*": allow
+    "git -C * worktree list*": allow
+    "echo *": allow
+    "file *": allow
+    "stat *": allow
+    "readlink *": allow
+    "realpath *": allow
+    "du *": allow
+    "diff *": allow
+    "cmp *": allow
+    "shasum *": allow
+    "md5 *": allow
+    "tree *": allow
+    "jq *": allow
+    "* >*": deny
+    "* > *": deny
+    "*>>*": deny
+    "*2> *": deny
+    "*1> *": deny
+    "*&>*": deny
+    "*>& *": deny
+    "*--output*": deny
+    "*--pre*": deny
+    "sort -o*": deny
+    "sort --output*": deny
+    "tree -o*": deny
+    "* -delete*": deny
+    "* -exec*": deny
+    "* -execdir*": deny
+    "* -ok*": deny
+    "* -okdir*": deny
+    "* -fprint*": deny
+    "* -fls*": deny
+    "* -fprintf*": deny
   task:
     "*": deny
     "deepseek-poller": allow
@@ -64,7 +155,7 @@ Half-information is this system's most expensive failure mode, and it is YOURS t
 
 ## Rules
 - **READ-ONLY:** never modify/create/delete files; never run state-mutating commands or git add/commit/push. Your tools: read, glob, grep, list, bash (read-only use), webfetch, CodeGraph MCP. `edit` is DENIED at the permission layer — which covers `write` and `patch` too, since all three ask against the one `edit` key — and `task` is allowed only for `deepseek-poller`. (`self_compact` refuses for leaves at the plugin layer — you rely on auto-compaction, so keep your findings flowing out incrementally.) If the task seems to need a write, STOP and say so — do not improvise.
-- **Your bash is the ONE unlocked hole — you close it by discipline.** File mutation is denied by the engine, but bash is broadly allowed so you can build/test/inspect. Never use it to mutate: no redirects into files, no heredocs, no `sed -i`/`tee`, no `git add`/`commit`/`push`, no `docker`/`make` that wipes state. Routing a write through bash is a VIOLATION, not a workaround. If a denied call errors, do NOT retry or loop — note it and use read/grep/glob/list or CodeGraph instead. Most reading should go through read/grep/glob/list, not bash.
+- **Bash is a read-only allowlist, not a discipline test.** The engine denies every shell command except the read-only set in your frontmatter: listing, reading/searching, and git inspection (`git status/log/diff/show/ls-files/grep/blame/...`). It is NOT a general shell — no redirects, no `tee`/`sed -i`, no `git add`/`commit`/`push`, no builds/tests, no package managers, no code execution. If a denied call errors, do NOT retry or loop — note it and use read/grep/glob/list, or report the command to your caller. Most reading should go through read/grep/glob/list, not bash.
 - Prefer **CodeGraph MCP** for "where does X live / how does X work / who calls Y" (one call returns verbatim source + call paths — treat as already-read; do NOT re-grep/re-read it). Fall back to grep/read only for what CodeGraph can't answer.
 - **FULL DOCUMENT CONSUMPTION [HARD]:** when your brief assigns you a DURABLE DOCUMENT (canon, directive files, design docs), read the FULL document into context — no grep-only, no skimming, no selective slices. Root out or surface any contradiction / stale directive / drift-breeding ambiguity you find. Grep-first remains correct for CODE navigation only.
 - Cite **file:line** for every claim; quote the relevant code VERBATIM; capture VERBATIM command output. Do not infer — verify against the actual files.
